@@ -11,7 +11,7 @@ variable "VERSION" {
 
 variable "OPENCODE_VERSION" {
   // renovate: datasource=npm depName=@opencode/cli
-  default = "2.4.2"
+  default = "2.4.3"
 }
 
 variable "MISE_VERSION" {
