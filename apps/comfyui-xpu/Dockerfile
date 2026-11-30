@@ -506,10 +506,12 @@ COPY --from=llm-scaler /llm-scaler/omni/patches /llm/patches
 COPY --from=llm-scaler /llm-scaler/omni/tools /llm/tools
 COPY --from=llm-scaler /llm-scaler/omni/configs/comfyui_host_models.yaml /llm/configs/comfyui_host_models.yaml
 
-# Match the UID and group used by the shared model and workflow storage.
+# The image runs as nobody (repo standard): the runtime writes only under the
+# mounted /data dirs and /llm/ComfyUI/user, and PYTHONDONTWRITEBYTECODE keeps
+# imports from writing __pycache__ into the root-owned ComfyUI tree.
 RUN mkdir -p /llm/ComfyUI/user /llm/ComfyUI/input /llm/ComfyUI/output /llm/ComfyUI/temp /llm/ComfyUI/models /models/host /data/input /data/output /data/user && \
-    chown -R 1000:100 /data /models /llm/ComfyUI/user /llm/ComfyUI/input /llm/ComfyUI/output /llm/ComfyUI/temp /llm/ComfyUI/models && \
-    chown -R 1000:100 /opt/venv /llm/ComfyUI/custom_nodes
+    chown -R 65534:65534 /data /models /llm/ComfyUI/user /llm/ComfyUI/input /llm/ComfyUI/output /llm/ComfyUI/temp /llm/ComfyUI/models && \
+    chown -R 65534:65534 /opt/venv /llm/ComfyUI/custom_nodes
 
 # Restore Intel's DynamicVRAM launcher without enabling its optional diagnostic.
 COPY --chmod=755 <<'ENTRYPOINT_EOF' /llm/entrypoints/start_comfyui.sh
@@ -651,9 +653,10 @@ ENV OMNIXPU_INTERPOLATE_FIX=0 \
 # Torch-matched SYCL/UR runtime ahead of the OMIX 2026.1 build toolchain.
 ENTRYPOINT ["/llm/entrypoints/start_comfyui.sh"]
 
-USER 1000:100
+USER 65534:65534
 
-# Keep runtime caches and downloads under a writable home.
+# nobody's passwd HOME is /nonexistent; give HF/torch/node caches a writable
+# home so runtime model downloads work.
 ENV HOME=/tmp \
     TMPDIR=/tmp
 

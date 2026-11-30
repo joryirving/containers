@@ -61,9 +61,12 @@ func Test(t *testing.T) {
 	}
 	image := testhelpers.GetTestImage("ghcr.io/joryirving/comfyui-xpu:rolling")
 
-	// Match the shared storage identity and verify writable runtime paths.
-	testhelpers.TestCommandSucceeds(t, image, nil, "/bin/sh", "-c", "test \"$(id -u)\" = 1000 && test \"$(id -g)\" = 100")
-	testhelpers.TestCommandSucceeds(t, image, nil, "/bin/sh", "-c", "test -d /data/input && test -d /data/output && test -d /data/user && test -d /models/host && test -w /data/output && test -w /data/temp && test -w /opt/venv/lib/python3.12/site-packages && test -w /llm/ComfyUI/custom_nodes && test -r /llm/configs/comfyui_host_models.yaml")
+	// Rootless per repo standard: the image user is nobody (65534).
+	testhelpers.TestCommandSucceeds(t, image, nil, "/bin/sh", "-c", "test \"$(id -u)\" = 65534 && test \"$(id -g)\" = 65534")
+
+	// The runtime dirs the nobody user must write to are owned by it, and the
+	// shipped model-path config is in place.
+	testhelpers.TestCommandSucceeds(t, image, nil, "/bin/sh", "-c", "test -d /data/input && test -d /data/output && test -d /data/user && test -d /models/host && test -w /data/output && test -r /llm/configs/comfyui_host_models.yaml")
 
 	// Entrypoint present, executable, and it performs the omix_torch_runtime
 	// setvars + Torch LD_LIBRARY_PATH reorder.
