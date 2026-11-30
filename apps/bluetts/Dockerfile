@@ -106,7 +106,7 @@ RUN mkdir -p bluev3_onnx/onnx bluev3_onnx/frontend/polyg2p_data \
     && rm /tmp/bundle.sha256
 
 # OpenVINO GPU needs the Intel OpenCL runtime from the pinned OVMS GPU image.
-FROM --platform=linux/amd64 openvino/model_server:2026.4.1-gpu@sha256:a928903fe429f1e3e27107cc45932d30d95febfd2d1159dc50869c3eac76fc58 AS intel-opencl-amd64
+FROM --platform=linux/amd64 openvino/model_server:2026.5.0-gpu@sha256:9b750a5cc0cf23190830bdfb6b5ad07997b6cb69a42bf8d2e774cbaaa1d1588f AS intel-opencl-amd64
 FROM scratch AS intel-opencl-arm64
 COPY intel-opencl-arm64/ /
 FROM intel-opencl-${TARGETARCH} AS intel-opencl
