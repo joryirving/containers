@@ -24,7 +24,7 @@ variable "III_VERSION" {
   // .renovaterc.json5: iii >= 0.26 breaks worker registration and only
   // move this when an agentmemory release itself pins a newer engine.
   // renovate: datasource=docker depName=docker.io/iiidev/iii
-  default = "0.25.1"
+  default = "0.27.1"
 }
 
 group "default" {
