@@ -27,18 +27,25 @@ from aiavatar.sts.stt.openai import OpenAISpeechRecognizer
 from aiavatar.sts.llm.chatgpt import ChatGPTService
 from aiavatar.sts.tts.openai import OpenAISpeechSynthesizer
 from request_contract import prepare_voice_request
+from server_config import DEFAULT_OPENAI_BASE_URL, resolve_provider_key
 
 OPENAI_API_KEY = os.environ["OPENAI_API_KEY"]
-OPENAI_BASE_URL = os.environ.get("OPENAI_BASE_URL")
+OPENAI_BASE_URL = os.environ.get("OPENAI_BASE_URL") or DEFAULT_OPENAI_BASE_URL
 OPENAI_MODEL = os.environ.get("OPENAI_MODEL")
 
-STT_API_KEY = os.environ.get("STT_API_KEY", OPENAI_API_KEY)
-STT_BASE_URL = os.environ.get("STT_BASE_URL")
+# Speech providers default to the chat backend; a credential is inherited only
+# when the endpoint shares its origin, never sent to a different service.
+STT_BASE_URL = os.environ.get("STT_BASE_URL") or OPENAI_BASE_URL
+STT_API_KEY = resolve_provider_key(
+    OPENAI_API_KEY, os.environ.get("STT_API_KEY"), STT_BASE_URL, OPENAI_BASE_URL, "STT"
+)
 STT_MODEL = os.environ.get("STT_MODEL")
 STT_LANGUAGE = os.environ.get("STT_LANGUAGE", "en")
 
-TTS_API_KEY = os.environ.get("TTS_API_KEY", OPENAI_API_KEY)
-TTS_BASE_URL = os.environ.get("TTS_BASE_URL")
+TTS_BASE_URL = os.environ.get("TTS_BASE_URL") or OPENAI_BASE_URL
+TTS_API_KEY = resolve_provider_key(
+    OPENAI_API_KEY, os.environ.get("TTS_API_KEY"), TTS_BASE_URL, OPENAI_BASE_URL, "TTS"
+)
 TTS_MODEL = os.environ.get("TTS_MODEL")
 TTS_VOICE = os.environ.get("TTS_VOICE")
 
@@ -63,7 +70,7 @@ logger.addHandler(_handler)
 
 stt = OpenAISpeechRecognizer(
     openai_api_key=STT_API_KEY,
-    base_url=STT_BASE_URL or "https://api.openai.com/v1",
+    base_url=STT_BASE_URL,
     model=STT_MODEL or "gpt-transcribe",
     language=STT_LANGUAGE,
 )
@@ -77,7 +84,7 @@ vad = SileroStreamSpeechDetector(
 
 llm = ChatGPTService(
     openai_api_key=OPENAI_API_KEY,
-    base_url=OPENAI_BASE_URL or "https://api.openai.com/v1",
+    base_url=OPENAI_BASE_URL,
     model=OPENAI_MODEL or "gpt-5.6-terra",
     db_connection_str=DB_PATH,
 )
@@ -90,7 +97,7 @@ def edit_chat_completion_params(chat_completion_params: dict, context_id: str, u
 
 tts = OpenAISpeechSynthesizer(
     openai_api_key=TTS_API_KEY,
-    base_url=TTS_BASE_URL or "https://api.openai.com/v1",
+    base_url=TTS_BASE_URL,
     model=TTS_MODEL or "tts-1",
     speaker=TTS_VOICE or "sage",
 )

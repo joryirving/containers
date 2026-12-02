@@ -26,15 +26,15 @@ container.
 
 | Variable                 | Required | Default                        | Description                                            |
 | ------------------------ | -------- | ------------------------------ | ------------------------------------------------------ |
-| `OPENAI_API_KEY`         | yes      | none                           | API key for the chat backend (STT/TTS default to it)   |
+| `OPENAI_API_KEY`         | yes      | none                           | API key for the chat backend                           |
 | `OPENAI_BASE_URL`        | no       | `https://api.openai.com/v1`    | OpenAI-compatible chat-completions base URL            |
 | `OPENAI_MODEL`           | no       | AIAvatarKit default            | Chat model name                                        |
-| `STT_API_KEY`            | no       | `OPENAI_API_KEY`               | Speech-to-text API key                                 |
-| `STT_BASE_URL`           | no       | `https://api.openai.com/v1`    | Speech-to-text base URL                                |
+| `STT_API_KEY`            | see desc | inherited                      | Speech-to-text API key; inherited from `OPENAI_API_KEY` only when the STT endpoint shares the chat origin, otherwise required (use a placeholder such as `none` for unauthenticated endpoints) |
+| `STT_BASE_URL`           | no       | `OPENAI_BASE_URL`              | Speech-to-text base URL                                |
 | `STT_MODEL`              | no       | AIAvatarKit default            | Speech-to-text model                                   |
 | `STT_LANGUAGE`           | no       | `en`                           | Spoken language hint                                   |
-| `TTS_API_KEY`            | no       | `OPENAI_API_KEY`               | Text-to-speech API key                                 |
-| `TTS_BASE_URL`           | no       | `https://api.openai.com/v1`    | Text-to-speech base URL                                |
+| `TTS_API_KEY`            | see desc | inherited                      | Text-to-speech API key; same origin rule as `STT_API_KEY` |
+| `TTS_BASE_URL`           | no       | `OPENAI_BASE_URL`              | Text-to-speech base URL                                |
 | `TTS_MODEL`              | no       | AIAvatarKit default            | Text-to-speech model                                   |
 | `TTS_VOICE`              | no       | AIAvatarKit default            | Voice name                                             |
 | `OPENCLAW_SESSION_KEY`   | no       | unset                          | Route chat through an OpenClaw gateway session; forwards only the latest user turn and sets `x-openclaw-session-key` |

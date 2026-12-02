@@ -32,7 +32,7 @@ RUN mkdir -p /opt/silero-vad && \
 # SQLite state and the (disabled) recorder directory live on the /data volume.
 RUN install -d -o 65534 -g 65534 /data
 
-COPY --chown=65534:65534 server.py request_contract.py /app/
+COPY --chown=65534:65534 server.py server_config.py request_contract.py /app/
 
 USER 65534:65534
 
