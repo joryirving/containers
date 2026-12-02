@@ -3,15 +3,21 @@ import importlib.util
 import io
 import logging
 import math
+import os
 import struct
+import tempfile
+import types
 import unittest
 import wave
+
+from request_contract import prepare_voice_request
 
 HAS_AIAVATAR = importlib.util.find_spec("aiavatar") is not None
 if HAS_AIAVATAR:
     import httpx
     from aiavatar.adapter.models import AIAvatarResponse
     from aiavatar.adapter.websocket.server import iter_audio_responses
+    from aiavatar.sts.llm.chatgpt import ChatGPTService
     from aiavatar.sts.stt.openai import OpenAISpeechRecognizer
     from aiavatar.sts.tts.openai import OpenAISpeechSynthesizer
 
@@ -159,6 +165,87 @@ class TtsResamplingAndDebugLoggingTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Recognized: testing one two", joined_logs)
         self.assertNotIn(secret_key, joined_logs)
         self.assertNotIn("RIFF", joined_logs)
+
+    async def test_llm_keeps_debug_disabled_and_never_logs_headers_or_images(self):
+        secret_api_key = "chat-secret-api-key"
+        secret_header_value = "sensitive-header-token"
+        session_key = "agent:sensitive-session"
+        image_payload = "data:image/jpeg;base64,/9j/SENSITIVE_CAMERA_IMAGE_PAYLOAD=="
+        captured_params = {}
+
+        async def _fake_stream():
+            yield types.SimpleNamespace(
+                choices=[
+                    types.SimpleNamespace(
+                        delta=types.SimpleNamespace(
+                            content="I see a desk.", tool_calls=None
+                        )
+                    )
+                ]
+            )
+
+        async def _fake_create(**kwargs):
+            captured_params.update(kwargs)
+            return _fake_stream()
+
+        fake_client = types.SimpleNamespace(
+            chat=types.SimpleNamespace(
+                completions=types.SimpleNamespace(create=_fake_create)
+            )
+        )
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            llm = ChatGPTService(
+                openai_api_key=secret_api_key,
+                base_url="http://chat.internal/v1",
+                model="test-model",
+                db_connection_str=os.path.join(tmpdir, "aiavatar.db"),
+                openai_client=fake_client,
+                debug=False,
+            )
+
+            @llm.edit_chat_completion_params
+            def _edit_params(chat_completion_params: dict, context_id: str, user_id: str):
+                prepare_voice_request(
+                    chat_completion_params, session_key, "[channel:voice]"
+                )
+                chat_completion_params["extra_headers"]["x-sensitive-auth"] = (
+                    secret_header_value
+                )
+
+            with self.assertLogs("aiavatar", level=logging.INFO) as logs:
+                chunks = [
+                    chunk
+                    async for chunk in llm.chat_stream(
+                        context_id="ctx-1",
+                        user_id="user-1",
+                        text="What do you see?",
+                        files=[{"url": image_payload}],
+                    )
+                ]
+
+        self.assertTrue(any("I see a desk." in (c.text or "") for c in chunks))
+        self.assertEqual(
+            captured_params["extra_headers"],
+            {
+                "x-openclaw-session-key": session_key,
+                "x-sensitive-auth": secret_header_value,
+            },
+        )
+        self.assertEqual(
+            captured_params["messages"][0]["content"][0]["image_url"]["url"],
+            image_payload,
+        )
+
+        joined_logs = "\n".join(logs.output)
+        self.assertNotIn("Request to ChatGPT", joined_logs)
+        self.assertNotIn(secret_api_key, joined_logs)
+        self.assertNotIn(secret_header_value, joined_logs)
+        self.assertNotIn(session_key, joined_logs)
+        self.assertNotIn("x-openclaw-session-key", joined_logs)
+        self.assertNotIn("x-sensitive-auth", joined_logs)
+        self.assertNotIn(image_payload, joined_logs)
+        self.assertNotIn("SENSITIVE_CAMERA_IMAGE_PAYLOAD", joined_logs)
 
 
 if __name__ == "__main__":

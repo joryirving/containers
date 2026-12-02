@@ -49,7 +49,7 @@ container.
 | `AUDIO_CHUNK_SIZE`       | no       | `4096`                         | PCM bytes per response frame; multiple of frame size   |
 | `INVOKE_TIMEOUT`         | no       | `60`                           | Maximum seconds allowed per queued speech-to-speech invocation (positive number) |
 | `VAD_SEGMENT_SILENCE_THRESHOLD` | no | `0.05`                        | Seconds of silence before Silero stream VAD triggers partial segment STT (positive number) |
-| `DEBUG`                  | no       | `false`                        | Enable AIAvatarKit diagnostic `INFO` logs without logging credentials or raw audio payloads (`true`/`false`/`1`/`0`/`yes`/`no`/`on`/`off`) |
+| `DEBUG`                  | no       | `false`                        | Enable AIAvatarKit diagnostic `INFO` logs for STT, VAD, TTS, and WebSocket/pipeline lifecycle (`true`/`false`/`1`/`0`/`yes`/`no`/`on`/`off`). Logs intentionally include recognized and synthesized speech text; `ChatGPTService` debug stays disabled so request headers and multimodal image payloads are not logged, and credentials/raw audio payloads are not emitted |
 
 ## Build and test
 

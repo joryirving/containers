@@ -84,9 +84,9 @@ VAD_SEGMENT_SILENCE_THRESHOLD = parse_positive_float(
 DEBUG = parse_bool(os.environ.get("DEBUG"), "DEBUG", DEFAULT_DEBUG)
 
 # AIAvatarKit emits its debug=True diagnostics (WebSocket PCM metadata, VAD/STT/TTS
-# lifecycle, and pipeline transactions) at INFO; keeping the logger at INFO avoids
-# per-frame VAD spam and prevents HTTP/WebSocket libraries from logging auth headers
-# or raw audio payloads.
+# lifecycle, and pipeline transactions, including recognized/synthesized speech text)
+# at INFO; keeping the logger at INFO avoids per-frame VAD spam and prevents
+# HTTP/WebSocket libraries from logging auth headers or raw audio payloads.
 logger = logging.getLogger("aiavatar")
 logger.setLevel(logging.INFO)
 _handler = logging.StreamHandler()
@@ -109,12 +109,15 @@ vad = SileroStreamSpeechDetector(
     debug=DEBUG,
 )
 
+# Keep ChatGPTService debug disabled independently of DEBUG: AIAvatarKit logs full
+# chat_completion_params at INFO when debug=True, including extra_headers and any
+# base64 camera images in multimodal messages.
 llm = ChatGPTService(
     openai_api_key=OPENAI_API_KEY,
     base_url=OPENAI_BASE_URL,
     model=OPENAI_MODEL or "gpt-5.6-terra",
     db_connection_str=DB_PATH,
-    debug=DEBUG,
+    debug=False,
 )
 
 
