@@ -1,17 +1,19 @@
-"""Minimal AIAvatarKit brain for the M5StackChan desk robot.
+"""OpenAI-compatible AIAvatarKit voice server for WebSocket clients.
 
-Voice pipeline: Silero VAD -> Whisper STT (speaches, Systran/faster-whisper-small.en)
--> OpenClaw gateway chat completions (direct, persistent main session, no
-intermediary LLM) -> BlueTTS (bluev3/mia).
+Voice pipeline: Silero VAD -> OpenAI-compatible speech-to-text ->
+OpenAI-compatible chat completions -> OpenAI-compatible text-to-speech.
 
-The stock StackChan firmware connects to wss://stackchan.jory.dev/ws with
-`user_id: miso-stackchan` and `channel: voice`. That user_id is mapped here to
-the persistent OpenClaw session key (default `agent:main:miso-stackchan`) via the
-`x-openclaw-session-key` header, so the robot talks straight into Miso's main
-voice session. OpenClaw owns conversation history; we send only the latest utterance.
+The wire protocol targets the AIAvatarStackChan firmware, which connects to
+/ws, streams 16 kHz PCM16 mono, and plays raw PCM. Responses are therefore
+chunked into base64 PCM frames with pcm_format metadata instead of a whole
+WAV payload.
 
-Requires the OpenClaw gateway with
-`gateway.http.endpoints.chatCompletions.enabled: true` and a token auth mode.
+Every backend defaults to the public OpenAI endpoints and is overridden
+through environment variables, so any OpenAI-compatible service works.
+Setting OPENCLAW_SESSION_KEY routes the chat backend through an OpenClaw
+gateway instead: requests carry the x-openclaw-session-key header and only
+the latest user turn is forwarded, because OpenClaw owns the conversation
+history.
 """
 
 import logging
@@ -26,30 +28,32 @@ from aiavatar.sts.llm.chatgpt import ChatGPTService
 from aiavatar.sts.tts.openai import OpenAISpeechSynthesizer
 from request_contract import prepare_voice_request
 
-# === Config (env-driven) ===
-OPENCLAW_GATEWAY_TOKEN = os.environ["OPENCLAW_GATEWAY_TOKEN"]
-OPENCLAW_BASE_URL = os.environ.get("OPENCLAW_BASE_URL", "http://openclaw.llm:18789/v1")
-OPENCLAW_MODEL = os.environ.get("OPENCLAW_MODEL", "openclaw")
-# Firmware user_id -> persistent OpenClaw session key.
-OPENCLAW_SESSION_KEY = os.environ.get("OPENCLAW_SESSION_KEY", "agent:main:miso-stackchan")
+OPENAI_API_KEY = os.environ["OPENAI_API_KEY"]
+OPENAI_BASE_URL = os.environ.get("OPENAI_BASE_URL")
+OPENAI_MODEL = os.environ.get("OPENAI_MODEL")
 
-STT_BASE_URL = os.environ.get("STT_BASE_URL", "http://whisper.llm:8080/v1")
-STT_MODEL = os.environ.get("STT_MODEL", "Systran/faster-whisper-small.en")
-TTS_BASE_URL = os.environ.get("TTS_BASE_URL", "http://bluetts.llm:8000/v1")
-TTS_MODEL = os.environ.get("TTS_MODEL", "bluev3")
-TTS_VOICE = os.environ.get("TTS_VOICE", "mia")
+STT_API_KEY = os.environ.get("STT_API_KEY", OPENAI_API_KEY)
+STT_BASE_URL = os.environ.get("STT_BASE_URL")
+STT_MODEL = os.environ.get("STT_MODEL")
+STT_LANGUAGE = os.environ.get("STT_LANGUAGE", "en")
 
+TTS_API_KEY = os.environ.get("TTS_API_KEY", OPENAI_API_KEY)
+TTS_BASE_URL = os.environ.get("TTS_BASE_URL")
+TTS_MODEL = os.environ.get("TTS_MODEL")
+TTS_VOICE = os.environ.get("TTS_VOICE")
+
+# Session routing for OpenClaw gateways; unset keeps a stateless backend.
+OPENCLAW_SESSION_KEY = os.environ.get("OPENCLAW_SESSION_KEY")
+REQUEST_PREFIX = os.environ.get("REQUEST_PREFIX", "")
+
+WS_API_KEY = os.environ.get("WS_API_KEY")
 WS_HOST = os.environ.get("WS_HOST", "0.0.0.0")
 WS_PORT = int(os.environ.get("WS_PORT", "8000"))
 DB_PATH = os.environ.get("DB_PATH", "/data/aiavatar.db")
 RECORDING_DIR = os.environ.get("RECORDING_DIR", "/data/recorded_voices")
 SILERO_HUB_CACHE_PATH = os.environ.get("SILERO_HUB_CACHE_PATH", "/opt/silero-vad")
-# AIAvatarStackChan expects raw PCM frames, not a WAV container.
 AUDIO_CHUNK_SIZE = int(os.environ.get("AUDIO_CHUNK_SIZE", "4096"))
-
-# OpenClaw uses this tag to recognize the utterance came from the robot's
-# voice channel (mirrors the upstream AIAvatarKit OpenClaw example).
-REQUEST_PREFIX = os.environ.get("REQUEST_PREFIX", "[channel:voice]")
+VOICE_RECORDER_ENABLED = os.environ.get("VOICE_RECORDER_ENABLED", "").lower() in ("1", "true", "yes")
 
 logger = logging.getLogger("aiavatar")
 logger.setLevel(logging.INFO)
@@ -57,12 +61,11 @@ _handler = logging.StreamHandler()
 _handler.setFormatter(logging.Formatter("[%(levelname)s] %(asctime)s : %(message)s"))
 logger.addHandler(_handler)
 
-# === STT (VAD + Whisper via OpenAI-compatible speaches) ===
 stt = OpenAISpeechRecognizer(
-    openai_api_key="none",  # internal Whisper service has no auth
-    base_url=STT_BASE_URL,
-    model=STT_MODEL,
-    language="en",
+    openai_api_key=STT_API_KEY,
+    base_url=STT_BASE_URL or "https://api.openai.com/v1",
+    model=STT_MODEL or "gpt-transcribe",
+    language=STT_LANGUAGE,
 )
 
 vad = SileroStreamSpeechDetector(
@@ -72,11 +75,10 @@ vad = SileroStreamSpeechDetector(
     hub_cache_path=SILERO_HUB_CACHE_PATH,
 )
 
-# === LLM (OpenClaw gateway chat completions, direct) ===
 llm = ChatGPTService(
-    openai_api_key=OPENCLAW_GATEWAY_TOKEN,
-    base_url=OPENCLAW_BASE_URL,
-    model=OPENCLAW_MODEL,
+    openai_api_key=OPENAI_API_KEY,
+    base_url=OPENAI_BASE_URL or "https://api.openai.com/v1",
+    model=OPENAI_MODEL or "gpt-5.6-terra",
     db_connection_str=DB_PATH,
 )
 
@@ -86,27 +88,26 @@ def edit_chat_completion_params(chat_completion_params: dict, context_id: str, u
     prepare_voice_request(chat_completion_params, OPENCLAW_SESSION_KEY, REQUEST_PREFIX)
 
 
-# === TTS (BlueTTS, OpenAI-compatible) ===
 tts = OpenAISpeechSynthesizer(
-    openai_api_key="none",  # internal BlueTTS service has no auth
-    base_url=TTS_BASE_URL,
-    model=TTS_MODEL,
-    speaker=TTS_VOICE,
+    openai_api_key=TTS_API_KEY,
+    base_url=TTS_BASE_URL or "https://api.openai.com/v1",
+    model=TTS_MODEL or "tts-1",
+    speaker=TTS_VOICE or "sage",
 )
 
-# === Pipeline ===
 aiavatar_app = AIAvatarWebSocketServer(
     channel="voice",
+    api_key=WS_API_KEY,
     db_connection_str=DB_PATH,
     voice_recorder_dir=RECORDING_DIR,
-    voice_recorder_enabled=False,
+    voice_recorder_enabled=VOICE_RECORDER_ENABLED,
     response_audio_chunk_size=AUDIO_CHUNK_SIZE,
     vad=vad,
     stt=stt,
     llm=llm,
     tts=tts,
     merge_request_threshold=3.0,
-    use_invoke_queue=True,  # enables vision/invoke sequence from firmware
+    use_invoke_queue=True,
 )
 
 app = FastAPI()

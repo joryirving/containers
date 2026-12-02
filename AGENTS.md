@@ -2,6 +2,8 @@
 
 This repository builds and tests rootless, semantically versioned, multi-architecture container images. Individual images live under `apps/`; shared includes and test helpers live in `include/` and `testhelpers/`; `docker-bake.hcl` defines build targets. The Go module uses Go 1.25.1 and testcontainers-go for integration tests.
 
+These images are published software for public consumers. Do not bake deployment-specific endpoints, identities, hostnames, session names, or tenant defaults into an image: expose behavior as generic configuration with sensible upstream defaults, and keep environment-specific values in the deployment that runs the image.
+
 ## Review standards
 
 The detailed image, Dockerfile, supply-chain, security, Go, and review-outcome checklist lives in [.agents/skills/container-image-review/SKILL.md](.agents/skills/container-image-review/SKILL.md). Load it for image, build, entrypoint, runtime, dependency, or release changes.

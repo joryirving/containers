@@ -2,12 +2,11 @@
 
 ARG TARGETARCH
 ARG VERSION
-ARG SILERO_VAD_REVISION=6478567951ae5c9979ad7b234185b5515f4be7a1
 
 FROM docker.io/library/python:3.13-slim@sha256:f82c96458eedc847b233e582eb31336f4954b39cae020b6dcf5b3ed0e5cbcd74
 
-# Global ARGs are not in scope after FROM; redeclare the one used below.
-ARG SILERO_VAD_REVISION
+ARG TORCH_VERSION
+ARG SILERO_VAD_REVISION=6478567951ae5c9979ad7b234185b5515f4be7a1
 
 ENV HOME=/tmp \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -16,10 +15,11 @@ ENV HOME=/tmp \
 
 WORKDIR /app
 
-# CPU-only ML wheels are part of the image; startup must not install packages.
+# CPU-only wheels; TORCH_VERSION comes from docker-bake.hcl and torchaudio is
+# installed at the same version, which torch releases guarantee.
 COPY requirements.txt /app/requirements.txt
 RUN python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu \
-        torch==2.7.1 torchaudio==2.7.1 && \
+        torch=="${TORCH_VERSION}" torchaudio=="${TORCH_VERSION}" && \
     python -m pip install --no-cache-dir -r /app/requirements.txt
 
 # AIAvatarKit loads Silero through torch.hub; pin the checkout so startup stays offline.
@@ -29,7 +29,7 @@ RUN mkdir -p /opt/silero-vad && \
     tar -xzf /tmp/silero-vad.tar.gz -C /opt/silero-vad --strip-components=1 && \
     rm /tmp/silero-vad.tar.gz
 
-# Rootless AIAvatarKit writes its SQLite state and recorder directory here.
+# SQLite state and the (disabled) recorder directory live on the /data volume.
 RUN install -d -o 65534 -g 65534 /data
 
 COPY --chown=65534:65534 server.py request_contract.py /app/

@@ -138,6 +138,13 @@
       allowedVersions: "/0\\.25\\./",
     },
     {
+      description: ["Allowed Python Version for StackChan Base Image"],
+      matchDatasources: ["docker"],
+      matchFileNames: ["apps/stackchan/Dockerfile"],
+      matchPackageNames: ["/python/"],
+      allowedVersions: "/3\\.13-slim/",
+    },
+    {
       description: ["Group OpenCode CLI updates across images"],
       matchDatasources: ["npm"],
       matchPackageNames: ["@opencode/cli"],

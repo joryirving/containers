@@ -9,7 +9,14 @@ variable "VERSION" {
 }
 
 variable "SOURCE" {
-  default = "https://github.com/joryirving/home-ops"
+  default = "https://github.com/joryirving/containers"
+}
+
+variable "TORCH_VERSION" {
+  // CPU wheels on download.pytorch.org/whl/cpu; the Python base image in the
+  // Dockerfile must stay on a minor with published wheels for this pin.
+  // renovate: datasource=pypi depName=torch
+  default = "2.7.1"
 }
 
 group "default" {
@@ -20,6 +27,7 @@ target "image" {
   inherits = ["docker-metadata-action"]
   args = {
     VERSION = "${VERSION}"
+    TORCH_VERSION = "${TORCH_VERSION}"
   }
   labels = {
     "org.opencontainers.image.source" = "${SOURCE}"
