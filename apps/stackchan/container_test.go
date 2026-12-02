@@ -34,8 +34,8 @@ func Test(t *testing.T) {
 			}).WithStartupTimeout(180*time.Second).WithPollInterval(2*time.Second),
 		),
 	)
-	testcontainers.CleanupContainer(t, c)
 	require.NoError(t, err)
+	testcontainers.CleanupContainer(t, c)
 
 	testhelpers.TestExecSucceeds(t, c, "python", "-c",
 		"import os; assert os.access('/data', os.W_OK); open('/data/probe', 'w').write('ok')")
