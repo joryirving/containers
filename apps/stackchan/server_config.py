@@ -4,10 +4,17 @@ from urllib.parse import urlsplit
 
 DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1"
 
+DEFAULT_PORTS = {"http": 80, "https": 443, "ws": 80, "wss": 443}
+
 
 def same_origin(first, second):
     a, b = urlsplit(first), urlsplit(second)
-    return (a.scheme, a.hostname) == (b.scheme, b.hostname)
+    return _origin(a) == _origin(b)
+
+
+def _origin(url):
+    scheme = url.scheme.lower()
+    return scheme, url.hostname, url.port or DEFAULT_PORTS.get(scheme)
 
 
 def resolve_provider_key(api_key, provider_key, provider_base_url, chat_base_url, provider):
