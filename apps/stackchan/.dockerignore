@@ -1,0 +1,8 @@
+# The shared include/.dockerignore is copied here by CI only when this file is
+# absent; it ignores the whole context, so keep the files this image builds from.
+/*
+!Dockerfile
+!requirements.txt
+!server.py
+!server_config.py
+!request_contract.py
