@@ -42,6 +42,8 @@ TTS_VOICE = os.environ.get("TTS_VOICE", "mia")
 WS_HOST = os.environ.get("WS_HOST", "0.0.0.0")
 WS_PORT = int(os.environ.get("WS_PORT", "8000"))
 DB_PATH = os.environ.get("DB_PATH", "/data/aiavatar.db")
+RECORDING_DIR = os.environ.get("RECORDING_DIR", "/data/recorded_voices")
+SILERO_HUB_CACHE_PATH = os.environ.get("SILERO_HUB_CACHE_PATH", "/opt/silero-vad")
 
 # OpenClaw uses this tag to recognize the utterance came from the robot's
 # voice channel (mirrors the upstream AIAvatarKit OpenClaw example).
@@ -65,6 +67,7 @@ vad = SileroStreamSpeechDetector(
     speech_recognizer=stt,
     segment_silence_threshold=0.05,
     use_vad_iterator=True,
+    hub_cache_path=SILERO_HUB_CACHE_PATH,
 )
 
 # === LLM (OpenClaw gateway chat completions, direct) ===
@@ -92,6 +95,9 @@ tts = OpenAISpeechSynthesizer(
 # === Pipeline ===
 aiavatar_app = AIAvatarWebSocketServer(
     channel="voice",
+    db_connection_str=DB_PATH,
+    voice_recorder_dir=RECORDING_DIR,
+    voice_recorder_enabled=False,
     vad=vad,
     stt=stt,
     llm=llm,
