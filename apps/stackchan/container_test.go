@@ -150,21 +150,21 @@ for forbidden in ("Request to ChatGPT", "x-openclaw-session-key", "agent:sensiti
     assert forbidden not in joined, f"unexpected {forbidden!r} in logs: {joined}"
 `)
 	testhelpers.TestExecSucceeds(t, c, "python", "-c", `import os, subprocess, sys
-for key, bad_val in [
-    ("TTS_SAMPLE_RATE", "0"),
-    ("INVOKE_TIMEOUT", "nan"),
-    ("VAD_SEGMENT_SILENCE_THRESHOLD", "-0.1"),
-    ("DEBUG", "maybe"),
+for env_key, setting_key, bad_val in [
+    ("TTS_SAMPLE_RATE", "tts.sample_rate", "0"),
+    ("INVOKE_TIMEOUT", "server.invoke_timeout", "nan"),
+    ("VAD_SEGMENT_SILENCE_THRESHOLD", "vad.segment_silence_threshold", "-0.1"),
+    ("DEBUG", "server.debug", "maybe"),
 ]:
-    env = {**os.environ, "DB_PATH": "/tmp/invalid-check.db", key: bad_val}
+    env = {**os.environ, "DB_PATH": "/tmp/invalid-check.db", env_key: bad_val}
     proc = subprocess.run(
         [sys.executable, "-c", "import server"],
         env=env,
         capture_output=True,
         text=True,
     )
-    assert proc.returncode != 0, f"expected failure for {key}={bad_val}"
-    assert key in proc.stderr, f"expected {key} in stderr: {proc.stderr}"
+    assert proc.returncode != 0, f"expected failure for {env_key}={bad_val}"
+    assert setting_key in proc.stderr, f"expected {setting_key} in stderr: {proc.stderr}"
 `)
 
 	// The YAML configuration surface: a mounted file tunes upstream settings
