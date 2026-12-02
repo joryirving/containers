@@ -25,7 +25,6 @@ from aiavatar.adapter.websocket.server import AIAvatarWebSocketServer
 from aiavatar.sts.vad.stream import SileroStreamSpeechDetector
 from aiavatar.sts.stt.openai import OpenAISpeechRecognizer
 from aiavatar.sts.llm.chatgpt import ChatGPTService
-from aiavatar.sts.tts.openai import OpenAISpeechSynthesizer
 from request_contract import prepare_voice_request
 from server_config import (
     DEFAULT_DEBUG,
@@ -37,6 +36,7 @@ from server_config import (
     parse_positive_float,
     resolve_provider_key,
 )
+from tts_guard import GuardedOpenAISpeechSynthesizer
 
 OPENAI_API_KEY = os.environ["OPENAI_API_KEY"]
 OPENAI_BASE_URL = os.environ.get("OPENAI_BASE_URL") or DEFAULT_OPENAI_BASE_URL
@@ -126,7 +126,7 @@ def edit_chat_completion_params(chat_completion_params: dict, context_id: str, u
     prepare_voice_request(chat_completion_params, OPENCLAW_SESSION_KEY, REQUEST_PREFIX)
 
 
-tts = OpenAISpeechSynthesizer(
+tts = GuardedOpenAISpeechSynthesizer(
     openai_api_key=TTS_API_KEY,
     base_url=TTS_BASE_URL,
     model=TTS_MODEL or "tts-1",

@@ -49,7 +49,7 @@ suite = unittest.defaultTestLoader.discover("/src", pattern="test_*.py")
 result = unittest.TextTestRunner(verbosity=2).run(suite)
 assert result.wasSuccessful(), "unit tests failed"
 assert not result.skipped, f"unexpected skipped tests: {result.skipped}"
-assert result.testsRun >= 22, f"expected at least 22 tests, ran {result.testsRun}"
+assert result.testsRun >= 30, f"expected at least 30 tests, ran {result.testsRun}"
 `)
 
 	testhelpers.TestExecSucceeds(t, c, "python", "-c", "import os; assert os.getuid() == 65534 and os.getgid() == 65534")
@@ -68,6 +68,8 @@ os.environ["DB_PATH"] = "/tmp/default-check.db"
 import server
 assert server.aiavatar_app.response_audio_chunk_size == 4096
 assert server.tts.sample_rate is None
+from tts_guard import GuardedOpenAISpeechSynthesizer
+assert isinstance(server.tts, GuardedOpenAISpeechSynthesizer)
 assert server.aiavatar_app.sts.invoke_timeout == 60.0
 assert server.vad.segment_silence_threshold == 0.05
 assert not any([

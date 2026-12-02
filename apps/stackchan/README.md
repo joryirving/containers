@@ -38,6 +38,10 @@ container.
 | `TTS_MODEL`              | no       | AIAvatarKit default            | Text-to-speech model                                   |
 | `TTS_VOICE`              | no       | AIAvatarKit default            | Voice name                                             |
 | `TTS_SAMPLE_RATE`        | no       | unset                          | Target TTS WAV sample rate in Hz (positive integer); resamples WAV audio before PCM framing when set |
+
+Failed TTS responses (HTTP errors or non-WAV payloads) are dropped with a
+`WARNING` log instead of being forwarded, so a synthesis failure degrades to a
+text-only turn and connected clients always receive a terminal `final` frame.
 | `OPENCLAW_SESSION_KEY`   | no       | unset                          | Route chat through an OpenClaw gateway session; forwards only the latest user turn and sets `x-openclaw-session-key` |
 | `REQUEST_PREFIX`         | no       | unset                          | Prefix added to the latest user turn (for example `[channel:voice]`) |
 | `WS_API_KEY`             | no       | unset                          | Bearer token required on `/ws`                         |
