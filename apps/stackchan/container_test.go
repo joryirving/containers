@@ -72,8 +72,8 @@ from tts_guard import GuardedOpenAISpeechSynthesizer
 assert isinstance(server.tts, GuardedOpenAISpeechSynthesizer)
 assert server.aiavatar_app.sts.invoke_timeout == 60.0
 assert server.vad.segment_silence_threshold == 0.05
-assert server.aiavatar_app.wakewords is None
-assert server.aiavatar_app.insert_channel_tag is False
+assert server.aiavatar_app.sts.wakewords is None
+assert server.aiavatar_app.sts.insert_channel_tag is False
 assert not any([
     server.stt.debug,
     server.vad.debug,
@@ -198,8 +198,8 @@ with open("/tmp/stackchan-config.yaml", "w") as config_file:
 
 env = {**os.environ, "DB_PATH": "/tmp/yaml-check.db", "CONFIG_FILE": "/tmp/stackchan-config.yaml"}
 import server
-assert server.aiavatar_app.wakewords == ["miso", "stackchan"]
-assert server.aiavatar_app.wakeword_timeout == 45.0
+assert server.aiavatar_app.sts.wakewords == ["miso", "stackchan"]
+assert server.aiavatar_app.sts.wakeword_timeout == 45.0
 assert server.aiavatar_app.sts.invoke_timeout == 120.0
 assert server.aiavatar_app.sts.merge_request_threshold == 1.5
 assert server.vad.segment_silence_threshold == 0.08
@@ -209,8 +209,8 @@ assert server.llm.temperature == 0.4
 assert server.llm.system_prompt == "You are a helpful robot."
 assert server.tts.sample_rate == 16000
 assert server.tts.cache_dir == "/data/tts-cache"
-assert server.aiavatar_app.voice_recorder_enabled is True
-assert server.aiavatar_app.voice_recorder_dir == "/data/recorded"
+assert server.aiavatar_app.sts.voice_recorder_enabled is True
+assert str(server.aiavatar_app.sts.voice_recorder.record_dir) == "/data/recorded"
 
 # Explicit env still wins over the YAML file.
 env["INVOKE_TIMEOUT"] = "180"
