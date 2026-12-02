@@ -37,6 +37,7 @@ container.
 | `TTS_BASE_URL`           | no       | `OPENAI_BASE_URL`              | Text-to-speech base URL                                |
 | `TTS_MODEL`              | no       | AIAvatarKit default            | Text-to-speech model                                   |
 | `TTS_VOICE`              | no       | AIAvatarKit default            | Voice name                                             |
+| `TTS_SAMPLE_RATE`        | no       | unset                          | Target TTS WAV sample rate in Hz (positive integer); resamples WAV audio before PCM framing when set |
 | `OPENCLAW_SESSION_KEY`   | no       | unset                          | Route chat through an OpenClaw gateway session; forwards only the latest user turn and sets `x-openclaw-session-key` |
 | `REQUEST_PREFIX`         | no       | unset                          | Prefix added to the latest user turn (for example `[channel:voice]`) |
 | `WS_API_KEY`             | no       | unset                          | Bearer token required on `/ws`                         |
@@ -46,6 +47,9 @@ container.
 | `VOICE_RECORDER_ENABLED` | no       | `false`                        | Store recognized user audio under `RECORDING_DIR`      |
 | `SILERO_HUB_CACHE_PATH`  | no       | `/opt/silero-vad`              | Baked Silero VAD checkout loaded offline               |
 | `AUDIO_CHUNK_SIZE`       | no       | `4096`                         | PCM bytes per response frame; multiple of frame size   |
+| `INVOKE_TIMEOUT`         | no       | `60`                           | Maximum seconds allowed per queued speech-to-speech invocation (positive number) |
+| `VAD_SEGMENT_SILENCE_THRESHOLD` | no | `0.05`                        | Seconds of silence before Silero stream VAD triggers partial segment STT (positive number) |
+| `DEBUG`                  | no       | `false`                        | Enable AIAvatarKit diagnostic `INFO` logs for STT, VAD, TTS, and WebSocket/pipeline lifecycle (`true`/`false`/`1`/`0`/`yes`/`no`/`on`/`off`). Logs intentionally include recognized and synthesized speech text; `ChatGPTService` debug stays disabled so request headers and multimodal image payloads are not logged, and credentials/raw audio payloads are not emitted |
 
 ## Build and test
 
