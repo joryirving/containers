@@ -49,7 +49,7 @@ suite = unittest.defaultTestLoader.discover("/src", pattern="test_*.py")
 result = unittest.TextTestRunner(verbosity=2).run(suite)
 assert result.wasSuccessful(), "unit tests failed"
 assert not result.skipped, f"unexpected skipped tests: {result.skipped}"
-assert result.testsRun >= 30, f"expected at least 30 tests, ran {result.testsRun}"
+assert result.testsRun >= 44, f"expected at least 44 tests, ran {result.testsRun}"
 `)
 
 	testhelpers.TestExecSucceeds(t, c, "python", "-c", "import os; assert os.getuid() == 65534 and os.getgid() == 65534")
@@ -72,6 +72,8 @@ from tts_guard import GuardedOpenAISpeechSynthesizer
 assert isinstance(server.tts, GuardedOpenAISpeechSynthesizer)
 assert server.aiavatar_app.sts.invoke_timeout == 60.0
 assert server.vad.segment_silence_threshold == 0.05
+assert server.aiavatar_app.wakewords is None
+assert server.aiavatar_app.insert_channel_tag is False
 assert not any([
     server.stt.debug,
     server.vad.debug,
@@ -163,6 +165,79 @@ for key, bad_val in [
     )
     assert proc.returncode != 0, f"expected failure for {key}={bad_val}"
     assert key in proc.stderr, f"expected {key} in stderr: {proc.stderr}"
+`)
+
+	// The YAML configuration surface: a mounted file tunes upstream settings
+	// without an image change, and bad files fail startup with named keys only.
+	testhelpers.TestExecSucceeds(t, c, "python", "-c", `import os
+config = """
+server:
+  wakewords: [miso, stackchan]
+  wakeword_timeout: 45.0
+  invoke_timeout: 120
+  merge_request_threshold: 1.5
+  timestamp_timezone: America/Edmonton
+vad:
+  segment_silence_threshold: 0.08
+  max_duration: 15.0
+stt:
+  model: whisper-large
+  language: en
+llm:
+  temperature: 0.4
+  system_prompt: You are a helpful robot.
+tts:
+  sample_rate: 16000
+  cache_dir: /data/tts-cache
+recording:
+  voice_enabled: true
+  voice_dir: /data/recorded
+"""
+with open("/tmp/stackchan-config.yaml", "w") as config_file:
+    config_file.write(config)
+
+env = {**os.environ, "DB_PATH": "/tmp/yaml-check.db", "CONFIG_FILE": "/tmp/stackchan-config.yaml"}
+import server
+assert server.aiavatar_app.wakewords == ["miso", "stackchan"]
+assert server.aiavatar_app.wakeword_timeout == 45.0
+assert server.aiavatar_app.sts.invoke_timeout == 120.0
+assert server.aiavatar_app.sts.merge_request_threshold == 1.5
+assert server.vad.segment_silence_threshold == 0.08
+assert server.vad.max_duration == 15.0
+assert server.stt.model == "whisper-large"
+assert server.llm.temperature == 0.4
+assert server.llm.system_prompt == "You are a helpful robot."
+assert server.tts.sample_rate == 16000
+assert server.tts.cache_dir == "/data/tts-cache"
+assert server.aiavatar_app.voice_recorder_enabled is True
+assert server.aiavatar_app.voice_recorder_dir == "/data/recorded"
+
+# Explicit env still wins over the YAML file.
+env["INVOKE_TIMEOUT"] = "180"
+proc = subprocess.run(
+    [sys.executable, "-c", "import server; assert server.aiavatar_app.sts.invoke_timeout == 180.0"],
+    env=env, capture_output=True, text=True,
+)
+assert proc.returncode == 0, proc.stderr
+`)
+	testhelpers.TestExecSucceeds(t, c, "python", "-c", `import os, subprocess, sys
+for yaml_body, expected in [
+    ("server:\n  not_a_setting: 1", "server.not_a_setting"),
+    ("camera:\n  enabled: true", "unknown configuration section 'camera'"),
+    ("tts:\n  audio_format: mp3", "tts.audio_format must be 'wav'"),
+    ("server: !!python/object/apply:os.system ['id']", "not valid YAML"),
+]:
+    path = "/tmp/bad-config.yaml"
+    with open(path, "w") as config_file:
+        config_file.write(yaml_body)
+    env = {**os.environ, "DB_PATH": "/tmp/bad-check.db", "CONFIG_FILE": path}
+    proc = subprocess.run(
+        [sys.executable, "-c", "import server"],
+        env=env, capture_output=True, text=True,
+    )
+    assert proc.returncode != 0, f"expected failure for: {yaml_body}"
+    assert expected in proc.stderr, f"expected {expected!r} in stderr: {proc.stderr}"
+    assert "root" not in proc.stderr
 `)
 
 	// AIAvatarStackChan expects PCM frames; a WAV container is not playable as PCM.

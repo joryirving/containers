@@ -60,17 +60,13 @@ class GuardedOpenAISpeechSynthesizer(OpenAISpeechSynthesizer):
         except httpx.HTTPError as exc:
             logger.warning("TTS request to %s failed: %s", url, exc)
             return b""
-
         content_type = resp.headers.get("content-type", "")
         if not resp.is_success:
-            preview = (
-                resp.text[:200].replace("\n", " ")
-                if "json" in content_type or "text" in content_type
-                else ""
-            )
+            # Log metadata only: provider bodies are untrusted and may echo request
+            # content, so neither bodies nor synthesis text ever reach the logs.
             logger.warning(
-                "TTS request failed: status=%s, content_type=%s, body=%r",
-                resp.status_code, content_type, preview,
+                "TTS request failed: status=%s, content_type=%s, bytes=%s",
+                resp.status_code, content_type, len(resp.content),
             )
             return b""
 

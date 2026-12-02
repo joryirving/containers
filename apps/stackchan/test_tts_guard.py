@@ -103,7 +103,7 @@ class GuardedGenerateTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(wf.getframerate(), 16000)
             self.assertEqual(wf.getcomptype(), "NONE")
 
-    async def test_http_error_response_is_dropped_with_diagnostic_log(self):
+    async def test_http_error_response_is_dropped_with_metadata_only_log(self):
         tts = self._tts_with_responses([(400, "application/json", BLUETTS_400_JSON)])
         try:
             with self.assertLogs("tts_guard", level=logging.WARNING) as logs:
@@ -114,7 +114,10 @@ class GuardedGenerateTests(unittest.IsolatedAsyncioTestCase):
         joined = "\n".join(logs.output)
         self.assertIn("status=400", joined)
         self.assertIn("content_type=application/json", joined)
-        self.assertIn("input has no words to speak", joined)
+        self.assertIn("bytes=", joined)
+        # Provider bodies and synthesis text never reach the diagnostics.
+        self.assertNotIn("input has no words to speak", joined)
+        self.assertNotIn("👀", joined)
 
     async def test_malformed_200_response_is_dropped_with_diagnostic_log(self):
         tts = self._tts_with_responses([(200, "text/html", MALFORMED_200_HTML)])
@@ -151,7 +154,11 @@ class GuardedGenerateTests(unittest.IsolatedAsyncioTestCase):
 
 @unittest.skipUnless(HAS_AIAVATAR, "aiavatar runtime dependencies not installed")
 class SessionRecoveryTests(unittest.TestCase):
-    """A failed TTS response mid-turn must not strand the WebSocket client."""
+    """A failed TTS response mid-turn must not strand the WebSocket client.
+
+    Replays the deployed 0.2.0 failure: consecutive utterances where the
+    middle TTS response is BlueTTS's 400 for an emoji-only chunk.
+    """
 
     def _recv_with_timeout(self, ws, timeout: float = 2.0):
         received: queue.Queue = queue.Queue()
@@ -168,10 +175,12 @@ class SessionRecoveryTests(unittest.TestCase):
         except queue.Empty:
             return None
 
-    def test_second_utterance_works_on_same_session_after_failed_tts(self):
+    def test_consecutive_utterances_work_after_failed_tts(self):
         responses = [
             (200, "audio/wav", VALID_44K_WAV),
+            (200, "audio/wav", VALID_44K_WAV),
             (400, "application/json", BLUETTS_400_JSON),
+            (200, "audio/wav", VALID_44K_WAV),
             (200, "audio/wav", VALID_44K_WAV),
         ]
         pending = list(responses)
@@ -217,8 +226,8 @@ class SessionRecoveryTests(unittest.TestCase):
             def dynamic_tool_name(self) -> str:
                 return "unused"
 
-            def __init__(self):
-                super().__init__(system_prompt="", model="test", db_connection_str="unused")
+            def __init__(self, db_path: str):
+                super().__init__(system_prompt="", model="test", db_connection_str=db_path)
 
             async def compose_messages(self, context_id, user_id, text, files=None, system_prompt_params=None):
                 return [{"role": "user", "content": text}]
@@ -244,11 +253,12 @@ class SessionRecoveryTests(unittest.TestCase):
             server = AIAvatarWebSocketServer(
                 channel="voice",
                 db_connection_str=os.path.join(tmpdir, "aiavatar.db"),
+                voice_recorder_dir=os.path.join(tmpdir, "recorded"),
                 voice_recorder_enabled=False,
                 response_audio_chunk_size=4096,
                 vad=ScriptedVAD(),
                 stt=SpeechRecognizerDummy(recognized_text="unused"),
-                llm=ScriptedLLM(),
+                llm=ScriptedLLM(os.path.join(tmpdir, "aiavatar.db")),
                 tts=GuardedOpenAISpeechSynthesizer(
                     openai_api_key="none",
                     base_url="http://tts.internal/v1",
@@ -280,7 +290,7 @@ class SessionRecoveryTests(unittest.TestCase):
                         connected = json.loads(ws.receive_text())
                         self.assertEqual(connected["type"], "connected")
 
-                        for utterance in ("first utterance", "second utterance"):
+                        for utterance in ("first utterance", "second utterance", "third utterance"):
                             ws.send_text(json.dumps({
                                 "type": "data",
                                 "session_id": "sess-1",

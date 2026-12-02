@@ -26,39 +26,31 @@ from aiavatar.sts.vad.stream import SileroStreamSpeechDetector
 from aiavatar.sts.stt.openai import OpenAISpeechRecognizer
 from aiavatar.sts.llm.chatgpt import ChatGPTService
 from request_contract import prepare_voice_request
-from server_config import (
-    DEFAULT_DEBUG,
-    DEFAULT_INVOKE_TIMEOUT,
-    DEFAULT_OPENAI_BASE_URL,
-    DEFAULT_VAD_SEGMENT_SILENCE_THRESHOLD,
-    parse_bool,
-    parse_optional_positive_int,
-    parse_positive_float,
-    resolve_provider_key,
-)
+from runtime_config import CONFIG_FILE_ENV, load_config_file, resolve_settings
+from server_config import DEFAULT_OPENAI_BASE_URL, resolve_provider_key
 from tts_guard import GuardedOpenAISpeechSynthesizer
 
+CONFIG_FILE = os.environ.get(CONFIG_FILE_ENV)
+SETTINGS = resolve_settings(
+    os.environ,
+    load_config_file(CONFIG_FILE) if CONFIG_FILE else None,
+)
+SERVER_SETTINGS, VAD_SETTINGS, STT_SETTINGS, LLM_SETTINGS, TTS_SETTINGS, RECORDING_SETTINGS = (
+    SETTINGS[name] for name in ("server", "vad", "stt", "llm", "tts", "recording")
+)
+
 OPENAI_API_KEY = os.environ["OPENAI_API_KEY"]
-OPENAI_BASE_URL = os.environ.get("OPENAI_BASE_URL") or DEFAULT_OPENAI_BASE_URL
-OPENAI_MODEL = os.environ.get("OPENAI_MODEL")
+OPENAI_BASE_URL = LLM_SETTINGS["base_url"] or DEFAULT_OPENAI_BASE_URL
 
 # Speech providers default to the chat backend; a credential is inherited only
 # when the endpoint shares its origin, never sent to a different service.
-STT_BASE_URL = os.environ.get("STT_BASE_URL") or OPENAI_BASE_URL
+STT_BASE_URL = STT_SETTINGS["base_url"] or OPENAI_BASE_URL
 STT_API_KEY = resolve_provider_key(
     OPENAI_API_KEY, os.environ.get("STT_API_KEY"), STT_BASE_URL, OPENAI_BASE_URL, "STT"
 )
-STT_MODEL = os.environ.get("STT_MODEL")
-STT_LANGUAGE = os.environ.get("STT_LANGUAGE", "en")
-
-TTS_BASE_URL = os.environ.get("TTS_BASE_URL") or OPENAI_BASE_URL
+TTS_BASE_URL = TTS_SETTINGS["base_url"] or OPENAI_BASE_URL
 TTS_API_KEY = resolve_provider_key(
     OPENAI_API_KEY, os.environ.get("TTS_API_KEY"), TTS_BASE_URL, OPENAI_BASE_URL, "TTS"
-)
-TTS_MODEL = os.environ.get("TTS_MODEL")
-TTS_VOICE = os.environ.get("TTS_VOICE")
-TTS_SAMPLE_RATE = parse_optional_positive_int(
-    os.environ.get("TTS_SAMPLE_RATE"), "TTS_SAMPLE_RATE"
 )
 
 # Session routing for OpenClaw gateways; unset keeps a stateless backend.
@@ -66,22 +58,11 @@ OPENCLAW_SESSION_KEY = os.environ.get("OPENCLAW_SESSION_KEY")
 REQUEST_PREFIX = os.environ.get("REQUEST_PREFIX", "")
 
 WS_API_KEY = os.environ.get("WS_API_KEY")
-WS_HOST = os.environ.get("WS_HOST", "0.0.0.0")
-WS_PORT = int(os.environ.get("WS_PORT", "8000"))
+WS_HOST = SERVER_SETTINGS["host"]
+WS_PORT = SERVER_SETTINGS["port"]
 DB_PATH = os.environ.get("DB_PATH", "/data/aiavatar.db")
-RECORDING_DIR = os.environ.get("RECORDING_DIR", "/data/recorded_voices")
 SILERO_HUB_CACHE_PATH = os.environ.get("SILERO_HUB_CACHE_PATH", "/opt/silero-vad")
-AUDIO_CHUNK_SIZE = int(os.environ.get("AUDIO_CHUNK_SIZE", "4096"))
-VOICE_RECORDER_ENABLED = os.environ.get("VOICE_RECORDER_ENABLED", "").lower() in ("1", "true", "yes")
-INVOKE_TIMEOUT = parse_positive_float(
-    os.environ.get("INVOKE_TIMEOUT"), "INVOKE_TIMEOUT", DEFAULT_INVOKE_TIMEOUT
-)
-VAD_SEGMENT_SILENCE_THRESHOLD = parse_positive_float(
-    os.environ.get("VAD_SEGMENT_SILENCE_THRESHOLD"),
-    "VAD_SEGMENT_SILENCE_THRESHOLD",
-    DEFAULT_VAD_SEGMENT_SILENCE_THRESHOLD,
-)
-DEBUG = parse_bool(os.environ.get("DEBUG"), "DEBUG", DEFAULT_DEBUG)
+DEBUG = SERVER_SETTINGS["debug"]
 
 # AIAvatarKit emits its debug=True diagnostics (WebSocket PCM metadata, VAD/STT/TTS
 # lifecycle, and pipeline transactions, including recognized/synthesized speech text)
@@ -96,17 +77,36 @@ logger.addHandler(_handler)
 stt = OpenAISpeechRecognizer(
     openai_api_key=STT_API_KEY,
     base_url=STT_BASE_URL,
-    model=STT_MODEL or "gpt-transcribe",
-    language=STT_LANGUAGE,
+    model=STT_SETTINGS["model"],
+    language=STT_SETTINGS["language"],
+    alternative_languages=STT_SETTINGS["alternative_languages"],
+    sample_rate=STT_SETTINGS["sample_rate"],
+    min_data_length=STT_SETTINGS["min_data_length"],
+    max_connections=STT_SETTINGS["max_connections"],
+    max_keepalive_connections=STT_SETTINGS["max_keepalive_connections"],
+    timeout=STT_SETTINGS["timeout"],
     debug=DEBUG,
 )
 
 vad = SileroStreamSpeechDetector(
     speech_recognizer=stt,
-    segment_silence_threshold=VAD_SEGMENT_SILENCE_THRESHOLD,
-    use_vad_iterator=True,
     hub_cache_path=SILERO_HUB_CACHE_PATH,
     debug=DEBUG,
+    sample_rate=VAD_SETTINGS["sample_rate"],
+    channels=VAD_SETTINGS["channels"],
+    chunk_size=VAD_SETTINGS["chunk_size"],
+    model_pool_size=VAD_SETTINGS["model_pool_size"],
+    preroll_buffer_count=VAD_SETTINGS["preroll_buffer_count"],
+    silence_duration_threshold=VAD_SETTINGS["silence_duration_threshold"],
+    segment_silence_threshold=VAD_SETTINGS["segment_silence_threshold"],
+    max_duration=VAD_SETTINGS["max_duration"],
+    min_duration=VAD_SETTINGS["min_duration"],
+    min_text_length=VAD_SETTINGS["min_text_length"],
+    speech_probability_threshold=VAD_SETTINGS["speech_probability_threshold"],
+    volume_db_threshold=VAD_SETTINGS["volume_db_threshold"],
+    on_recording_started_min_duration=VAD_SETTINGS["on_recording_started_min_duration"],
+    on_recording_started_min_text_length=VAD_SETTINGS["on_recording_started_min_text_length"],
+    use_vad_iterator=VAD_SETTINGS["use_vad_iterator"],
 )
 
 # Keep ChatGPTService debug disabled independently of DEBUG: AIAvatarKit logs full
@@ -115,9 +115,23 @@ vad = SileroStreamSpeechDetector(
 llm = ChatGPTService(
     openai_api_key=OPENAI_API_KEY,
     base_url=OPENAI_BASE_URL,
-    model=OPENAI_MODEL or "gpt-5.6-terra",
+    model=LLM_SETTINGS["model"],
     db_connection_str=DB_PATH,
     debug=False,
+    system_prompt=LLM_SETTINGS["system_prompt"],
+    temperature=LLM_SETTINGS["temperature"],
+    reasoning_effort=LLM_SETTINGS["reasoning_effort"],
+    enable_tool_filtering=LLM_SETTINGS["enable_tool_filtering"],
+    extra_body=LLM_SETTINGS["extra_body"],
+    initial_messages=LLM_SETTINGS["initial_messages"],
+    split_chars=LLM_SETTINGS["split_chars"],
+    option_split_chars=LLM_SETTINGS["option_split_chars"],
+    option_split_threshold=LLM_SETTINGS["option_split_threshold"],
+    split_on_control_tags=LLM_SETTINGS["split_on_control_tags"],
+    voice_text_tag=LLM_SETTINGS["voice_text_tag"],
+    terminal_voice_text_tag=LLM_SETTINGS["terminal_voice_text_tag"],
+    use_dynamic_tools=LLM_SETTINGS["use_dynamic_tools"],
+    shared_context_ids=LLM_SETTINGS["shared_context_ids"],
 )
 
 
@@ -129,26 +143,44 @@ def edit_chat_completion_params(chat_completion_params: dict, context_id: str, u
 tts = GuardedOpenAISpeechSynthesizer(
     openai_api_key=TTS_API_KEY,
     base_url=TTS_BASE_URL,
-    model=TTS_MODEL or "tts-1",
-    speaker=TTS_VOICE or "sage",
-    sample_rate=TTS_SAMPLE_RATE,
+    model=TTS_SETTINGS["model"],
+    speaker=TTS_SETTINGS["speaker"],
+    instructions=TTS_SETTINGS["instructions"],
+    style_mapper=TTS_SETTINGS["style_mapper"],
+    audio_format=TTS_SETTINGS["audio_format"],
+    sample_rate=TTS_SETTINGS["sample_rate"],
+    max_connections=TTS_SETTINGS["max_connections"],
+    max_keepalive_connections=TTS_SETTINGS["max_keepalive_connections"],
+    timeout=TTS_SETTINGS["timeout"],
+    cache_dir=TTS_SETTINGS["cache_dir"],
+    cache_ext=TTS_SETTINGS["cache_ext"],
     debug=DEBUG,
 )
 
 aiavatar_app = AIAvatarWebSocketServer(
-    channel="voice",
+    channel=SERVER_SETTINGS["channel"],
     api_key=WS_API_KEY,
     db_connection_str=DB_PATH,
-    voice_recorder_dir=RECORDING_DIR,
-    voice_recorder_enabled=VOICE_RECORDER_ENABLED,
-    response_audio_chunk_size=AUDIO_CHUNK_SIZE,
+    voice_recorder_dir=RECORDING_SETTINGS["voice_dir"],
+    voice_recorder_enabled=RECORDING_SETTINGS["voice_enabled"],
+    response_audio_chunk_size=SERVER_SETTINGS["response_audio_chunk_size"],
     vad=vad,
     stt=stt,
     llm=llm,
     tts=tts,
-    merge_request_threshold=3.0,
-    invoke_timeout=INVOKE_TIMEOUT,
-    use_invoke_queue=True,
+    wakewords=SERVER_SETTINGS["wakewords"],
+    wakeword_timeout=SERVER_SETTINGS["wakeword_timeout"],
+    merge_request_threshold=SERVER_SETTINGS["merge_request_threshold"],
+    merge_request_prefix=SERVER_SETTINGS["merge_request_prefix"],
+    timestamp_interval_seconds=SERVER_SETTINGS["timestamp_interval_seconds"],
+    timestamp_prefix=SERVER_SETTINGS["timestamp_prefix"],
+    timestamp_timezone=SERVER_SETTINGS["timestamp_timezone"],
+    mute_on_barge_in=SERVER_SETTINGS["mute_on_barge_in"],
+    invoke_queue_idle_timeout=SERVER_SETTINGS["invoke_queue_idle_timeout"],
+    invoke_timeout=SERVER_SETTINGS["invoke_timeout"],
+    use_invoke_queue=SERVER_SETTINGS["use_invoke_queue"],
+    send_voiced=SERVER_SETTINGS["send_voiced"],
+    insert_channel_tag=SERVER_SETTINGS["insert_channel_tag"],
     debug=DEBUG,
 )
 
