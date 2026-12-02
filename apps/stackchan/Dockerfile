@@ -6,6 +6,9 @@ ARG SILERO_VAD_REVISION=6478567951ae5c9979ad7b234185b5515f4be7a1
 
 FROM docker.io/library/python:3.13-slim@sha256:f82c96458eedc847b233e582eb31336f4954b39cae020b6dcf5b3ed0e5cbcd74
 
+# Global ARGs are not in scope after FROM; redeclare the one used below.
+ARG SILERO_VAD_REVISION
+
 ENV HOME=/tmp \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
