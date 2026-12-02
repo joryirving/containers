@@ -44,6 +44,8 @@ WS_PORT = int(os.environ.get("WS_PORT", "8000"))
 DB_PATH = os.environ.get("DB_PATH", "/data/aiavatar.db")
 RECORDING_DIR = os.environ.get("RECORDING_DIR", "/data/recorded_voices")
 SILERO_HUB_CACHE_PATH = os.environ.get("SILERO_HUB_CACHE_PATH", "/opt/silero-vad")
+# AIAvatarStackChan expects raw PCM frames, not a WAV container.
+AUDIO_CHUNK_SIZE = int(os.environ.get("AUDIO_CHUNK_SIZE", "4096"))
 
 # OpenClaw uses this tag to recognize the utterance came from the robot's
 # voice channel (mirrors the upstream AIAvatarKit OpenClaw example).
@@ -57,7 +59,7 @@ logger.addHandler(_handler)
 
 # === STT (VAD + Whisper via OpenAI-compatible speaches) ===
 stt = OpenAISpeechRecognizer(
-    openai_api_key="none",  # speaches is ClusterIP-only, no auth
+    openai_api_key="none",  # internal Whisper service has no auth
     base_url=STT_BASE_URL,
     model=STT_MODEL,
     language="en",
@@ -86,7 +88,7 @@ def edit_chat_completion_params(chat_completion_params: dict, context_id: str, u
 
 # === TTS (BlueTTS, OpenAI-compatible) ===
 tts = OpenAISpeechSynthesizer(
-    openai_api_key="none",  # bluetts is ClusterIP-only, no auth
+    openai_api_key="none",  # internal BlueTTS service has no auth
     base_url=TTS_BASE_URL,
     model=TTS_MODEL,
     speaker=TTS_VOICE,
@@ -98,6 +100,7 @@ aiavatar_app = AIAvatarWebSocketServer(
     db_connection_str=DB_PATH,
     voice_recorder_dir=RECORDING_DIR,
     voice_recorder_enabled=False,
+    response_audio_chunk_size=AUDIO_CHUNK_SIZE,
     vad=vad,
     stt=stt,
     llm=llm,

@@ -17,6 +17,8 @@ def prepare_voice_request(chat_completion_params, session_key, request_prefix):
                     break
             else:
                 content.append({"type": "text", "text": request_prefix})
+        elif content is None:
+            user_message["content"] = request_prefix
         else:
             user_message["content"] = request_prefix + " " + content
 
