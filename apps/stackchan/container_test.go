@@ -42,8 +42,15 @@ func Test(t *testing.T) {
 	require.NoError(t, err)
 	testcontainers.CleanupContainer(t, c)
 
-	// The request-contract unit tests run in CI against the published image.
-	testhelpers.TestExecSucceeds(t, c, "python", "-m", "unittest", "discover", "-s", "/src", "-p", "test_*.py")
+	// Run all Python unit tests against the built image, ensuring resampling tests
+	// execute with the container's dependencies and are never skipped.
+	testhelpers.TestExecSucceeds(t, c, "python", "-c", `import unittest
+suite = unittest.defaultTestLoader.discover("/src", pattern="test_*.py")
+result = unittest.TextTestRunner(verbosity=2).run(suite)
+assert result.wasSuccessful(), "unit tests failed"
+assert not result.skipped, f"unexpected skipped tests: {result.skipped}"
+assert result.testsRun >= 21, f"expected at least 21 tests, ran {result.testsRun}"
+`)
 
 	testhelpers.TestExecSucceeds(t, c, "python", "-c", "import os; assert os.getuid() == 65534 and os.getgid() == 65534")
 	testhelpers.TestExecSucceeds(t, c, "python", "-c", "import os; assert os.access('/data', os.W_OK); open('/data/probe', 'w').write('ok')")
@@ -56,8 +63,62 @@ else:
     raise AssertionError('root filesystem is writable')`)
 	testhelpers.TestExecSucceeds(t, c, "python", "-c",
 		"import os; assert os.path.isfile('/opt/silero-vad/hubconf.py'); assert os.path.isfile('/opt/silero-vad/src/silero_vad/data/silero_vad.onnx')")
-	testhelpers.TestExecSucceeds(t, c, "python", "-c",
-		"import server; assert server.aiavatar_app.response_audio_chunk_size == 4096")
+	testhelpers.TestExecSucceeds(t, c, "python", "-c", `import logging, os
+os.environ["DB_PATH"] = "/tmp/default-check.db"
+import server
+assert server.aiavatar_app.response_audio_chunk_size == 4096
+assert server.tts.sample_rate is None
+assert server.aiavatar_app.sts.invoke_timeout == 60.0
+assert server.vad.segment_silence_threshold == 0.05
+assert not any([
+    server.stt.debug,
+    server.vad.debug,
+    server.llm.debug,
+    server.tts.debug,
+    server.aiavatar_app.debug,
+    server.aiavatar_app.sts.debug,
+])
+assert server.logger.level == logging.INFO
+`)
+	testhelpers.TestExecSucceeds(t, c, "python", "-c", `import logging, os
+os.environ.update({
+    "DB_PATH": "/tmp/configured-check.db",
+    "TTS_SAMPLE_RATE": "16000",
+    "INVOKE_TIMEOUT": "180",
+    "VAD_SEGMENT_SILENCE_THRESHOLD": "0.25",
+    "DEBUG": "true",
+})
+import server
+assert server.tts.sample_rate == 16000
+assert server.aiavatar_app.sts.invoke_timeout == 180.0
+assert server.vad.segment_silence_threshold == 0.25
+assert all([
+    server.stt.debug,
+    server.vad.debug,
+    server.llm.debug,
+    server.tts.debug,
+    server.aiavatar_app.debug,
+    server.aiavatar_app.sts.debug,
+])
+assert server.logger.level == logging.INFO
+`)
+	testhelpers.TestExecSucceeds(t, c, "python", "-c", `import os, subprocess, sys
+for key, bad_val in [
+    ("TTS_SAMPLE_RATE", "0"),
+    ("INVOKE_TIMEOUT", "nan"),
+    ("VAD_SEGMENT_SILENCE_THRESHOLD", "-0.1"),
+    ("DEBUG", "maybe"),
+]:
+    env = {**os.environ, "DB_PATH": "/tmp/invalid-check.db", key: bad_val}
+    proc = subprocess.run(
+        [sys.executable, "-c", "import server"],
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode != 0, f"expected failure for {key}={bad_val}"
+    assert key in proc.stderr, f"expected {key} in stderr: {proc.stderr}"
+`)
 
 	// AIAvatarStackChan expects PCM frames; a WAV container is not playable as PCM.
 	testhelpers.TestExecSucceeds(t, c, "python", "-c", `import json

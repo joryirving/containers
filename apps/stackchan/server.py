@@ -27,7 +27,16 @@ from aiavatar.sts.stt.openai import OpenAISpeechRecognizer
 from aiavatar.sts.llm.chatgpt import ChatGPTService
 from aiavatar.sts.tts.openai import OpenAISpeechSynthesizer
 from request_contract import prepare_voice_request
-from server_config import DEFAULT_OPENAI_BASE_URL, resolve_provider_key
+from server_config import (
+    DEFAULT_DEBUG,
+    DEFAULT_INVOKE_TIMEOUT,
+    DEFAULT_OPENAI_BASE_URL,
+    DEFAULT_VAD_SEGMENT_SILENCE_THRESHOLD,
+    parse_bool,
+    parse_optional_positive_int,
+    parse_positive_float,
+    resolve_provider_key,
+)
 
 OPENAI_API_KEY = os.environ["OPENAI_API_KEY"]
 OPENAI_BASE_URL = os.environ.get("OPENAI_BASE_URL") or DEFAULT_OPENAI_BASE_URL
@@ -48,6 +57,9 @@ TTS_API_KEY = resolve_provider_key(
 )
 TTS_MODEL = os.environ.get("TTS_MODEL")
 TTS_VOICE = os.environ.get("TTS_VOICE")
+TTS_SAMPLE_RATE = parse_optional_positive_int(
+    os.environ.get("TTS_SAMPLE_RATE"), "TTS_SAMPLE_RATE"
+)
 
 # Session routing for OpenClaw gateways; unset keeps a stateless backend.
 OPENCLAW_SESSION_KEY = os.environ.get("OPENCLAW_SESSION_KEY")
@@ -61,7 +73,20 @@ RECORDING_DIR = os.environ.get("RECORDING_DIR", "/data/recorded_voices")
 SILERO_HUB_CACHE_PATH = os.environ.get("SILERO_HUB_CACHE_PATH", "/opt/silero-vad")
 AUDIO_CHUNK_SIZE = int(os.environ.get("AUDIO_CHUNK_SIZE", "4096"))
 VOICE_RECORDER_ENABLED = os.environ.get("VOICE_RECORDER_ENABLED", "").lower() in ("1", "true", "yes")
+INVOKE_TIMEOUT = parse_positive_float(
+    os.environ.get("INVOKE_TIMEOUT"), "INVOKE_TIMEOUT", DEFAULT_INVOKE_TIMEOUT
+)
+VAD_SEGMENT_SILENCE_THRESHOLD = parse_positive_float(
+    os.environ.get("VAD_SEGMENT_SILENCE_THRESHOLD"),
+    "VAD_SEGMENT_SILENCE_THRESHOLD",
+    DEFAULT_VAD_SEGMENT_SILENCE_THRESHOLD,
+)
+DEBUG = parse_bool(os.environ.get("DEBUG"), "DEBUG", DEFAULT_DEBUG)
 
+# AIAvatarKit emits its debug=True diagnostics (WebSocket PCM metadata, VAD/STT/TTS
+# lifecycle, and pipeline transactions) at INFO; keeping the logger at INFO avoids
+# per-frame VAD spam and prevents HTTP/WebSocket libraries from logging auth headers
+# or raw audio payloads.
 logger = logging.getLogger("aiavatar")
 logger.setLevel(logging.INFO)
 _handler = logging.StreamHandler()
@@ -73,13 +98,15 @@ stt = OpenAISpeechRecognizer(
     base_url=STT_BASE_URL,
     model=STT_MODEL or "gpt-transcribe",
     language=STT_LANGUAGE,
+    debug=DEBUG,
 )
 
 vad = SileroStreamSpeechDetector(
     speech_recognizer=stt,
-    segment_silence_threshold=0.05,
+    segment_silence_threshold=VAD_SEGMENT_SILENCE_THRESHOLD,
     use_vad_iterator=True,
     hub_cache_path=SILERO_HUB_CACHE_PATH,
+    debug=DEBUG,
 )
 
 llm = ChatGPTService(
@@ -87,6 +114,7 @@ llm = ChatGPTService(
     base_url=OPENAI_BASE_URL,
     model=OPENAI_MODEL or "gpt-5.6-terra",
     db_connection_str=DB_PATH,
+    debug=DEBUG,
 )
 
 
@@ -100,6 +128,8 @@ tts = OpenAISpeechSynthesizer(
     base_url=TTS_BASE_URL,
     model=TTS_MODEL or "tts-1",
     speaker=TTS_VOICE or "sage",
+    sample_rate=TTS_SAMPLE_RATE,
+    debug=DEBUG,
 )
 
 aiavatar_app = AIAvatarWebSocketServer(
@@ -114,7 +144,9 @@ aiavatar_app = AIAvatarWebSocketServer(
     llm=llm,
     tts=tts,
     merge_request_threshold=3.0,
+    invoke_timeout=INVOKE_TIMEOUT,
     use_invoke_queue=True,
+    debug=DEBUG,
 )
 
 app = FastAPI()
