@@ -6,3 +6,6 @@
 !server.py
 !server_config.py
 !request_contract.py
+!tts_guard.py
+!runtime_config.py
+!pipeline.py

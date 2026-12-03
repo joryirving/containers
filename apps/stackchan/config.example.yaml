@@ -1,0 +1,98 @@
+# Comprehensive example configuration for the stackchan voice server image.
+#
+# Mount this file into the container and point CONFIG_FILE at it. Every key is
+# optional; omitted keys fall back to environment variables (where one exists),
+# then to the defaults below. Credentials (OPENAI_API_KEY, STT_API_KEY,
+# TTS_API_KEY, WS_API_KEY, OPENCLAW_SESSION_KEY) are never read from this file.
+
+server:
+  # AIAvatarWebSocketServer transport and pipeline behaviour.
+  channel: voice                  # upstream STS channel name
+  response_audio_chunk_size: 4096 # PCM bytes per frame: positive multiple of 2 (mono 16-bit)
+  send_voiced: false              # emit voiced events when speech is detected
+  mute_on_barge_in: false         # stop playback the moment new speech starts
+  insert_channel_tag: false       # true, [channel, ...], or [[channel, tag], ...]
+  wakewords: []                   # e.g. [miso, stackchan]; empty keeps every turn awake.
+                                  # Gates microphone audio only — direct text/image
+                                  # invocations (head pats, camera checks) always process.
+  wakeword_timeout: 60.0          # seconds a follow-up stays awake after the last turn
+  merge_request_threshold: 3.0    # seconds; consecutive invokes inside window merge (0 disables)
+  merge_request_prefix: "$Previous user's request and your response have been canceled. Please respond again to the following request:\n\n"
+  timestamp_interval_seconds: 0   # inject a timestamp hint every N seconds (0 disables)
+  timestamp_prefix: "$Current date and time: "
+  timestamp_timezone: UTC         # IANA name; injected timestamp clock
+  invoke_timeout: 60.0            # hard cap per queued speech-to-speech turn
+  invoke_queue_idle_timeout: 10.0 # idle lifetime of a per-session queue worker
+  use_invoke_queue: true          # serialize turns per session
+  debug: false                    # AIAvatarKit INFO diagnostics (STT/VAD/TTS/frames)
+  # Bind address (uvicorn); also available as WS_HOST / WS_PORT env vars.
+  host: 0.0.0.0
+  port: 8000
+
+vad:
+  # SileroStreamSpeechDetector — must match the 16 kHz PCM16 mono client stream.
+  sample_rate: 16000              # 16000 (chunk 512) or 8000 (chunk 256) only
+  chunk_size: 512
+  channels: 1                     # mono only: clients stream mono PCM16
+  model_pool_size: 1
+  preroll_buffer_count: 5
+  silence_duration_threshold: 0.5 # seconds of silence that ends a turn
+  segment_silence_threshold: 0.05 # seconds of silence that triggers partial STT
+  max_duration: 10.0              # hard cap on a single utterance
+  min_duration: 0.2               # drop utterances shorter than this
+  min_text_length: 2              # drop recognized texts shorter than this
+  speech_probability_threshold: 0.5
+  volume_db_threshold: null       # e.g. -45.0 to ignore quiet audio; null disables
+  on_recording_started_min_duration: 1.5
+  on_recording_started_min_text_length: 2
+  use_vad_iterator: true
+
+stt:
+  # OpenAISpeechRecognizer against any OpenAI-compatible transcription endpoint.
+  base_url: http://whisper.llm:8080/v1   # defaults to the chat backend origin
+  model: gpt-transcribe
+  language: en
+  alternative_languages: []       # alternate language hints
+  sample_rate: 16000              # must match vad.sample_rate; recorded WAVs use this rate
+  min_data_length: 4096           # skip transcribing slivers smaller than this
+  timeout: 10.0
+  max_connections: 100
+  max_keepalive_connections: 20
+
+llm:
+  # ChatGPTService against any OpenAI-compatible chat backend.
+  base_url: http://127.0.0.1:18789/v1    # defaults to https://api.openai.com/v1
+  model: gpt-5.6-terra
+  system_prompt: null              # only used when OPENCLAW_SESSION_KEY is unset
+  temperature: null                # null leaves the provider default
+  reasoning_effort: null           # provider-specific effort hint
+  enable_tool_filtering: true
+  extra_body: null                 # extra JSON-compatible body merged into requests
+  initial_messages: null           # [{role: system|user|assistant, content: "..."}]
+  split_chars: null                # sentence split hints, e.g. ["。", "!"]
+  option_split_chars: null
+  option_split_threshold: 50
+  split_on_control_tags: true
+  voice_text_tag: null             # str or list; tags wrapping spoken text
+  terminal_voice_text_tag: null
+  use_dynamic_tools: false
+  shared_context_ids: []           # merge histories from other contexts
+
+tts:
+  # GuardedOpenAISpeechSynthesizer (OpenAISpeechSynthesizer signature).
+  base_url: http://bluetts.llm:8000/v1   # defaults to the chat backend origin
+  model: tts-1
+  speaker: sage                    # voice name (TTS_VOICE env aliases this)
+  instructions: null               # style steering supported by the provider
+  audio_format: wav                # wav only: responses are framed as raw PCM
+  sample_rate: 16000               # resamples WAV responses (44.1 kHz -> 16 kHz)
+  timeout: 10.0
+  max_connections: 100
+  max_keepalive_connections: 20
+  cache_dir: null                  # e.g. /data/tts-cache on a writable volume
+  cache_ext: wav
+  style_mapper: null               # {styled_text_keyword: style}
+
+recording:
+  voice_enabled: false             # store recognized user audio
+  voice_dir: /data/recorded_voices # must be on a writable volume

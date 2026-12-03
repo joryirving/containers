@@ -49,7 +49,7 @@ suite = unittest.defaultTestLoader.discover("/src", pattern="test_*.py")
 result = unittest.TextTestRunner(verbosity=2).run(suite)
 assert result.wasSuccessful(), "unit tests failed"
 assert not result.skipped, f"unexpected skipped tests: {result.skipped}"
-assert result.testsRun >= 22, f"expected at least 22 tests, ran {result.testsRun}"
+assert result.testsRun >= 49, f"expected at least 49 tests, ran {result.testsRun}"
 `)
 
 	testhelpers.TestExecSucceeds(t, c, "python", "-c", "import os; assert os.getuid() == 65534 and os.getgid() == 65534")
@@ -68,8 +68,16 @@ os.environ["DB_PATH"] = "/tmp/default-check.db"
 import server
 assert server.aiavatar_app.response_audio_chunk_size == 4096
 assert server.tts.sample_rate is None
+from tts_guard import GuardedOpenAISpeechSynthesizer
+assert isinstance(server.tts, GuardedOpenAISpeechSynthesizer)
 assert server.aiavatar_app.sts.invoke_timeout == 60.0
 assert server.vad.segment_silence_threshold == 0.05
+assert server.aiavatar_app.sts.wakewords is None
+assert server.aiavatar_app.sts.insert_channel_tag is False
+from pipeline import DeviceEventAwarePipeline
+assert isinstance(server.aiavatar_app.sts, DeviceEventAwarePipeline)
+assert server.stt.sample_rate == 16000
+assert server.aiavatar_app.sts.voice_recorder.sample_rate == server.stt.sample_rate
 assert not any([
     server.stt.debug,
     server.vad.debug,
@@ -146,21 +154,105 @@ for forbidden in ("Request to ChatGPT", "x-openclaw-session-key", "agent:sensiti
     assert forbidden not in joined, f"unexpected {forbidden!r} in logs: {joined}"
 `)
 	testhelpers.TestExecSucceeds(t, c, "python", "-c", `import os, subprocess, sys
-for key, bad_val in [
-    ("TTS_SAMPLE_RATE", "0"),
-    ("INVOKE_TIMEOUT", "nan"),
-    ("VAD_SEGMENT_SILENCE_THRESHOLD", "-0.1"),
-    ("DEBUG", "maybe"),
+for env_key, setting_key, bad_val in [
+    ("TTS_SAMPLE_RATE", "tts.sample_rate", "0"),
+    ("INVOKE_TIMEOUT", "server.invoke_timeout", "nan"),
+    ("VAD_SEGMENT_SILENCE_THRESHOLD", "vad.segment_silence_threshold", "-0.1"),
+    ("AUDIO_CHUNK_SIZE", "server.response_audio_chunk_size", "4097"),
+    ("DEBUG", "server.debug", "maybe"),
 ]:
-    env = {**os.environ, "DB_PATH": "/tmp/invalid-check.db", key: bad_val}
+    env = {**os.environ, "DB_PATH": "/tmp/invalid-check.db", env_key: bad_val}
     proc = subprocess.run(
         [sys.executable, "-c", "import server"],
         env=env,
         capture_output=True,
         text=True,
     )
-    assert proc.returncode != 0, f"expected failure for {key}={bad_val}"
-    assert key in proc.stderr, f"expected {key} in stderr: {proc.stderr}"
+    assert proc.returncode != 0, f"expected failure for {env_key}={bad_val}"
+    assert setting_key in proc.stderr, f"expected {setting_key} in stderr: {proc.stderr}"
+`)
+
+	// The YAML configuration surface: a mounted file tunes upstream settings
+	// without an image change, and bad files fail startup with named keys only.
+	testhelpers.TestExecSucceeds(t, c, "python", "-c", `import os, subprocess, sys
+config = """
+server:
+  wakewords: [miso, stackchan]
+  wakeword_timeout: 45.0
+  invoke_timeout: 120
+  merge_request_threshold: 1.5
+  response_audio_chunk_size: 8192
+  timestamp_timezone: America/Edmonton
+vad:
+  segment_silence_threshold: 0.08
+  max_duration: 15.0
+  channels: 1
+stt:
+  model: whisper-large
+  language: en
+  sample_rate: 16000
+llm:
+  temperature: 0.4
+  system_prompt: You are a helpful robot.
+tts:
+  sample_rate: 16000
+  cache_dir: /data/tts-cache
+recording:
+  voice_enabled: true
+  voice_dir: /data/recorded
+"""
+with open("/tmp/stackchan-config.yaml", "w") as config_file:
+    config_file.write(config)
+
+os.environ["DB_PATH"] = "/tmp/yaml-check.db"
+os.environ["CONFIG_FILE"] = "/tmp/stackchan-config.yaml"
+import server
+assert server.aiavatar_app.sts.wakewords == ["miso", "stackchan"]
+assert server.aiavatar_app.sts.wakeword_timeout == 45.0
+assert server.aiavatar_app.sts.invoke_timeout == 120.0
+assert server.aiavatar_app.sts.merge_request_threshold == 1.5
+assert server.aiavatar_app.response_audio_chunk_size == 8192
+assert server.vad.segment_silence_threshold == 0.08
+assert server.vad.max_duration == 15.0
+assert server.stt.model == "whisper-large"
+assert server.stt.sample_rate == 16000
+assert server.llm.temperature == 0.4
+assert server.llm.system_prompt == "You are a helpful robot."
+assert server.tts.sample_rate == 16000
+assert server.tts.cache_dir == "/data/tts-cache"
+assert server.aiavatar_app.sts.voice_recorder_enabled is True
+assert server.aiavatar_app.sts.voice_recorder.sample_rate == server.stt.sample_rate
+assert str(server.aiavatar_app.sts.voice_recorder.record_dir) == "/data/recorded"
+
+# Explicit env still wins over the YAML file.
+proc = subprocess.run(
+    [sys.executable, "-c", "import server; assert server.aiavatar_app.sts.invoke_timeout == 180.0"],
+    env={**os.environ, "INVOKE_TIMEOUT": "180"},
+    capture_output=True, text=True,
+)
+assert proc.returncode == 0, proc.stderr
+`)
+	testhelpers.TestExecSucceeds(t, c, "python", "-c", `import os, subprocess, sys
+for yaml_body, expected in [
+    ("server:\n  not_a_setting: 1", "server.not_a_setting"),
+    ("camera:\n  enabled: true", "unknown configuration section 'camera'"),
+    ("tts:\n  audio_format: mp3", "tts.audio_format must be 'wav'"),
+    ("server:\n  response_audio_chunk_size: 4097", "must be a positive multiple of 2 bytes"),
+    ("vad:\n  channels: 2", "vad.channels must be 1"),
+    ("llm:\n  temperature: .nan", "must be a finite number"),
+    ("server: !!python/object/apply:os.system ['id']", "not valid YAML"),
+]:
+    path = "/tmp/bad-config.yaml"
+    with open(path, "w") as config_file:
+        config_file.write(yaml_body)
+    env = {**os.environ, "DB_PATH": "/tmp/bad-check.db", "CONFIG_FILE": path}
+    proc = subprocess.run(
+        [sys.executable, "-c", "import server"],
+        env=env, capture_output=True, text=True,
+    )
+    assert proc.returncode != 0, f"expected failure for: {yaml_body}"
+    assert expected in proc.stderr, f"expected {expected!r} in stderr: {proc.stderr}"
+    assert "root" not in proc.stderr
 `)
 
 	// AIAvatarStackChan expects PCM frames; a WAV container is not playable as PCM.
