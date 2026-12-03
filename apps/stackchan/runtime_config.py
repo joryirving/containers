@@ -232,7 +232,7 @@ def _yaml_channel_tag_config(value, key):
             raise ValueError(f"{key} rules must be channel names or [channel, tag_name] pairs")
     if len(names) != len(set(names)):
         raise ValueError(f"{key} contains duplicate channel names")
-    return value
+    return [tuple(rule) if isinstance(rule, list) else rule for rule in value]
 
 
 def _env_str(raw, key):

@@ -20,6 +20,8 @@ try:
     from aiavatar.sts.stt.openai import OpenAISpeechRecognizer
     from aiavatar.sts.tts.openai import OpenAISpeechSynthesizer
     from aiavatar.sts.vad.stream import SileroStreamSpeechDetector
+    from aiavatar.sts.vad.base import SpeechDetectorDummy
+    from pipeline import build_pipeline
 
     HAS_AIAVATAR = True
 except ImportError:
@@ -285,7 +287,12 @@ class UpstreamMappingTests(unittest.TestCase):
 
         self.assertEqual(settings["server"]["wakewords"], ["miso", "stackchan"])
         self.assertEqual(settings["server"]["insert_channel_tag"],
-                         ["voice", ["dispatch", "voice_tag"]])
+                         ["voice", ("dispatch", "voice_tag")])
+        pipeline = build_pipeline(
+            settings, vad=SpeechDetectorDummy(), stt=object(), llm=object(), tts=object(), db_path=":memory:"
+        )
+        self.assertEqual(pipeline.insert_channel_tag,
+                         ["voice", ("dispatch", "voice_tag")])
         self.assertEqual(settings["server"]["merge_request_threshold"], 1.5)
         self.assertEqual(settings["server"]["timestamp_interval_seconds"], 0.0)
         self.assertEqual(settings["vad"]["segment_silence_threshold"], 0.08)

@@ -1,3 +1,4 @@
+import asyncio
 import base64
 import concurrent.futures
 import importlib.util
@@ -176,6 +177,12 @@ class SessionRecoveryTests(unittest.TestCase):
             return None
 
     def test_consecutive_utterances_work_after_failed_tts(self):
+        self._exercise_utterances()
+
+    def test_invalid_cache_regenerates_and_delivers_final(self):
+        self._exercise_utterances(invalid_cache=True)
+
+    def _exercise_utterances(self, invalid_cache=False):
         responses = [
             (200, "audio/wav", VALID_44K_WAV),
             (200, "audio/wav", VALID_44K_WAV),
@@ -183,9 +190,11 @@ class SessionRecoveryTests(unittest.TestCase):
             (200, "audio/wav", VALID_44K_WAV),
             (200, "audio/wav", VALID_44K_WAV),
         ]
-        pending = list(responses)
+        pending = list(responses if not invalid_cache else [(200, "audio/wav", VALID_44K_WAV)] * 5)
+        requests = []
 
         def tts_handler(request: httpx.Request) -> httpx.Response:
+            requests.append(request)
             item = pending.pop(0)
             if isinstance(item, Exception):
                 raise item
@@ -265,12 +274,20 @@ class SessionRecoveryTests(unittest.TestCase):
                     model="bluev3",
                     speaker="mia",
                     sample_rate=16000,
+                    cache_dir=os.path.join(tmpdir, "cache") if invalid_cache else None,
                 ),
                 performance_recorder=NullPerformanceRecorder(),
                 use_invoke_queue=True,
             )
             tts = server.sts.tts
             tts.http_client = httpx.AsyncClient(transport=httpx.MockTransport(tts_handler))
+            if invalid_cache:
+                async def seed_cache():
+                    key = await tts.make_synthesis_cache_key("The camera is doing great.", None, None)
+                    await tts.write_cache(key, MALFORMED_200_HTML)
+                    return key
+
+                cache_key = asyncio.run(seed_cache())
 
             app = FastAPI()
             app.include_router(server.get_websocket_router(path="/ws"))
@@ -315,6 +332,10 @@ class SessionRecoveryTests(unittest.TestCase):
                             self.assertEqual(sample_rates, {16000})
                 except WebSocketDisconnect:
                     pass
+            if invalid_cache:
+                self.assertTrue(requests, "invalid cache entry did not trigger regeneration")
+                with open(os.path.join(tts.cache_dir, f"{cache_key}.{tts.cache_ext}"), "rb") as cache_file:
+                    self.assertIsNone(_validate_wav(cache_file.read()))
 
 
 if __name__ == "__main__":

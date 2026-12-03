@@ -53,6 +53,13 @@ def _validate_wav(audio: bytes) -> str | None:
 class GuardedOpenAISpeechSynthesizer(OpenAISpeechSynthesizer):
     """OpenAISpeechSynthesizer that fails synthesis instead of returning junk audio."""
 
+    async def read_cache(self, cache_key: str) -> bytes | None:
+        cached = await super().read_cache(cache_key)
+        if cached and (reason := _validate_wav(cached)):
+            logger.warning("TTS cache entry is unusable: bytes=%s, reason=%s", len(cached), reason)
+            return None
+        return cached
+
     async def generate(self, text: str, style_info: dict = None, language: str = None) -> bytes:
         url, headers, json_body = self._build_request(text)
         try:
