@@ -8,3 +8,4 @@
 !request_contract.py
 !tts_guard.py
 !runtime_config.py
+!pipeline.py

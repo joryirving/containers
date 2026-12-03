@@ -58,7 +58,7 @@ for a fully commented example.
 | `WS_HOST` / `WS_PORT`           | no       | `0.0.0.0` / `8000`          | Listen address |
 | `DB_PATH`                       | no       | `/data/aiavatar.db`         | SQLite session state; parent must be writable |
 | `SILERO_HUB_CACHE_PATH`         | no       | `/opt/silero-vad`           | Baked Silero VAD checkout loaded offline |
-| `AUDIO_CHUNK_SIZE`              | no       | `4096`                      | PCM bytes per response frame; multiple of frame size |
+| `AUDIO_CHUNK_SIZE`              | no       | `4096`                      | PCM bytes per response frame; positive multiple of the 2-byte mono 16-bit PCM frame |
 | `INVOKE_TIMEOUT`                | no       | `60`                        | Maximum seconds per queued speech-to-speech invocation |
 | `VAD_SEGMENT_SILENCE_THRESHOLD` | no       | `0.05`                      | Seconds of silence before partial segment STT triggers |
 | `RECORDING_DIR`                 | no       | `/data/recorded_voices`     | Recorder directory (created even when recording is off) |
@@ -71,6 +71,11 @@ Failed TTS responses (HTTP errors or non-WAV payloads) are dropped with a
 text-only turn and connected clients always receive a terminal `final` frame.
 Diagnostics log only response metadata (status, content type, byte count) —
 never provider response bodies, credentials, or conversation content.
+
+Wake-word filtering gates microphone speech only: direct device invocations
+carrying text or an image (head pats, camera checks) are always processed,
+while ambient audio still requires a wake word after
+`server.wakeword_timeout`. Audio-bearing invocations count as speech.
 
 ### YAML configuration file
 
@@ -101,7 +106,7 @@ the constructor parameter in the pinned `aiavatar` release.
 | Key                             | Default                          | Upstream target |
 | ------------------------------- | -------------------------------- | --------------- |
 | `channel`                       | `voice`                          | `channel` |
-| `response_audio_chunk_size`     | `4096`                           | `response_audio_chunk_size` |
+| `response_audio_chunk_size`     | `4096`                           | `response_audio_chunk_size` (positive multiple of the 2-byte mono PCM16 frame) |
 | `send_voiced`                   | `false`                          | `send_voiced` |
 | `mute_on_barge_in`              | `false`                          | `mute_on_barge_in` |
 | `insert_channel_tag`            | `false`                          | `insert_channel_tag` (bool, channel list, or `[channel, tag]` pairs) |
@@ -123,7 +128,7 @@ the constructor parameter in the pinned `aiavatar` release.
 | Key                                 | Default  | Upstream target |
 | ----------------------------------- | -------- | --------------- |
 | `sample_rate`                       | `16000`  | `sample_rate` (16000/8000 only, paired with `chunk_size` 512/256) |
-| `channels`                          | `1`      | `channels` |
+| `channels`                          | `1`      | `channels` (mono only: clients stream mono PCM16) |
 | `chunk_size`                        | `512`    | `chunk_size` |
 | `model_pool_size`                   | `1`      | `model_pool_size` |
 | `preroll_buffer_count`              | `5`      | `preroll_buffer_count` |
@@ -146,7 +151,7 @@ the constructor parameter in the pinned `aiavatar` release.
 | `model`                      | `gpt-transcribe`  | `model` |
 | `language`                   | `en`              | `language` |
 | `alternative_languages`      | unset             | `alternative_languages` |
-| `sample_rate`                | `16000` (must equal `vad.sample_rate`) | `sample_rate` |
+| `sample_rate`                | `16000` (must equal `vad.sample_rate`; also sets the voice recorder's WAV rate) | `sample_rate` |
 | `min_data_length`            | `4096`            | `min_data_length` |
 | `timeout`                    | `10.0`            | `timeout` |
 | `max_connections`            | `100`             | `max_connections` |

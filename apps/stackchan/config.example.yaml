@@ -8,11 +8,13 @@
 server:
   # AIAvatarWebSocketServer transport and pipeline behaviour.
   channel: voice                  # upstream STS channel name
-  response_audio_chunk_size: 4096 # PCM bytes per WebSocket frame (0 sends whole WAV)
+  response_audio_chunk_size: 4096 # PCM bytes per frame: positive multiple of 2 (mono 16-bit)
   send_voiced: false              # emit voiced events when speech is detected
   mute_on_barge_in: false         # stop playback the moment new speech starts
   insert_channel_tag: false       # true, [channel, ...], or [[channel, tag], ...]
-  wakewords: []                   # e.g. [miso, stackchan]; empty keeps every turn awake
+  wakewords: []                   # e.g. [miso, stackchan]; empty keeps every turn awake.
+                                  # Gates microphone audio only — direct text/image
+                                  # invocations (head pats, camera checks) always process.
   wakeword_timeout: 60.0          # seconds a follow-up stays awake after the last turn
   merge_request_threshold: 3.0    # seconds; consecutive invokes inside window merge (0 disables)
   merge_request_prefix: "$Previous user's request and your response have been canceled. Please respond again to the following request:\n\n"
@@ -31,7 +33,7 @@ vad:
   # SileroStreamSpeechDetector — must match the 16 kHz PCM16 mono client stream.
   sample_rate: 16000              # 16000 (chunk 512) or 8000 (chunk 256) only
   chunk_size: 512
-  channels: 1
+  channels: 1                     # mono only: clients stream mono PCM16
   model_pool_size: 1
   preroll_buffer_count: 5
   silence_duration_threshold: 0.5 # seconds of silence that ends a turn
@@ -51,7 +53,7 @@ stt:
   model: gpt-transcribe
   language: en
   alternative_languages: []       # alternate language hints
-  sample_rate: 16000              # must match vad.sample_rate
+  sample_rate: 16000              # must match vad.sample_rate; recorded WAVs use this rate
   min_data_length: 4096           # skip transcribing slivers smaller than this
   timeout: 10.0
   max_connections: 100

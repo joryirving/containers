@@ -202,6 +202,51 @@ class ResolveSettingsTests(unittest.TestCase):
         with self.assertRaises(SystemExit) as ctx:
             resolve_settings(BASE_ENV, {"server": {"insert_channel_tag": ["a", ["a", "b"]]}})
         self.assertIn("duplicate channel names", str(ctx.exception))
+        with self.assertRaises(SystemExit) as ctx:
+            resolve_settings(BASE_ENV, {"vad": {"channels": 2}})
+        self.assertIn("vad.channels must be 1", str(ctx.exception))
+
+    def test_response_audio_chunk_size_validated_identically_for_env_and_yaml(self):
+        # Frame alignment: chunks feed iter_audio_responses, which cuts mono
+        # 16-bit PCM, so byte counts must be positive multiples of 2.
+        for source, config in (
+            ("env", {"AUDIO_CHUNK_SIZE": "0"}),
+            ("env", {"AUDIO_CHUNK_SIZE": "-4096"}),
+            ("env", {"AUDIO_CHUNK_SIZE": "4097"}),
+            ("yaml", {"server": {"response_audio_chunk_size": 0}}),
+            ("yaml", {"server": {"response_audio_chunk_size": -4096}}),
+            ("yaml", {"server": {"response_audio_chunk_size": 4097}}),
+        ):
+            with self.subTest(source=source, config=config):
+                environ = {**BASE_ENV, **config} if source == "env" else dict(BASE_ENV)
+                file_config = config if source == "yaml" else None
+                with self.assertRaises(SystemExit) as ctx:
+                    resolve_settings(environ, file_config)
+                self.assertIn(
+                    "server.response_audio_chunk_size must be a positive multiple of 2 bytes",
+                    str(ctx.exception),
+                )
+        for value in ("4096", "8192", "2"):
+            settings = resolve_settings({**BASE_ENV, "AUDIO_CHUNK_SIZE": value})
+            self.assertEqual(settings["server"]["response_audio_chunk_size"], int(value))
+
+    def test_yaml_numbers_reject_nan_and_infinity(self):
+        for key_path, raw in (
+            ("llm.temperature", ".nan"),
+            ("llm.temperature", ".inf"),
+            ("llm.temperature", "-.inf"),
+            ("server.invoke_timeout", ".inf"),
+            ("server.merge_request_threshold", ".nan"),
+            ("server.wakeword_timeout", ".inf"),
+            ("vad.volume_db_threshold", "-.inf"),
+            ("vad.silence_duration_threshold", ".nan"),
+            ("tts.timeout", ".inf"),
+        ):
+            section, name = key_path.split(".")
+            with self.subTest(key=key_path, raw=raw):
+                with self.assertRaises(SystemExit) as ctx:
+                    resolve_settings(BASE_ENV, {section: {name: yaml.safe_load(raw)}})
+                self.assertIn(f"{key_path} must be a finite number", str(ctx.exception))
 
     def test_unsafe_yaml_and_bad_files_fail_cleanly(self):
         import tempfile

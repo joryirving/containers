@@ -11,6 +11,7 @@ stay environment-injected, so the configuration file stays free of secrets and
 validation errors can safely name keys without echoing values.
 """
 
+import math
 from dataclasses import dataclass
 from zoneinfo import ZoneInfo
 
@@ -29,6 +30,9 @@ CONFIG_FILE_ENV = "CONFIG_FILE"
 
 # Silero VAD processes fixed windows: exactly 512 samples at 16 kHz or 256 at 8 kHz.
 _VAD_RATE_CHUNK_COMBOS = {(16000, 512), (8000, 256)}
+
+# iter_audio_responses frames mono 16-bit PCM; byte chunks must align to the frame.
+_PCM_MONO16_FRAME_BYTES = 2
 
 _TTS_AUDIO_FORMATS = ("wav", "mp3", "opus", "aac", "flac")
 
@@ -75,6 +79,8 @@ def _yaml_nonneg_int(value, key):
 def _yaml_number(value, key):
     if not isinstance(value, (int, float)) or isinstance(value, bool):
         raise ValueError(f"{key} must be a number")
+    if isinstance(value, float) and not math.isfinite(value):
+        raise ValueError(f"{key} must be a finite number")
     return float(value)
 
 
@@ -240,6 +246,23 @@ def _env_int(raw, key):
         raise ValueError(f"{key} must be an integer") from None
 
 
+def _env_chunk_size(raw, key):
+    return _validate_chunk_size(_env_int(raw, key), key)
+
+
+def _yaml_chunk_size(value, key):
+    return _validate_chunk_size(_yaml_int(value, key), key)
+
+
+def _validate_chunk_size(value, key):
+    if value <= 0 or value % _PCM_MONO16_FRAME_BYTES:
+        raise ValueError(
+            f"{key} must be a positive multiple of {_PCM_MONO16_FRAME_BYTES} bytes "
+            "(the mono 16-bit PCM frame clients play)"
+        )
+    return value
+
+
 def _env_pos_float(raw, key):
     return parse_positive_float(raw, key, 1.0)
 
@@ -256,7 +279,7 @@ def build_settings() -> list[Setting]:
         Setting("server.port", 8000, env="WS_PORT", parse_env=_env_int, parse_yaml=_yaml_port),
         Setting("server.channel", "voice", parse_yaml=_yaml_str),
         Setting("server.response_audio_chunk_size", 4096, env="AUDIO_CHUNK_SIZE",
-                parse_env=_env_int, parse_yaml=_yaml_pos_int),
+                parse_env=_env_chunk_size, parse_yaml=_yaml_chunk_size),
         Setting("server.send_voiced", False, parse_yaml=_yaml_bool),
         Setting("server.mute_on_barge_in", False, parse_yaml=_yaml_bool),
         Setting("server.insert_channel_tag", False, parse_yaml=_yaml_channel_tag_config),
@@ -424,6 +447,10 @@ def _validate_combinations(settings: dict[str, dict]) -> None:
         raise SystemExit(
             "tts.audio_format must be 'wav': responses are framed as raw PCM for the "
             "WebSocket client, and any other format is neither decodable nor playable there"
+        )
+    if vad["channels"] != 1:
+        raise SystemExit(
+            "vad.channels must be 1: clients stream mono PCM16 microphone audio"
         )
     combo = (vad["sample_rate"], vad["chunk_size"])
     if combo not in _VAD_RATE_CHUNK_COMBOS:

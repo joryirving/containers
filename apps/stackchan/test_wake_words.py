@@ -14,10 +14,12 @@ import queue
 import tempfile
 import threading
 import unittest
+import wave
 from typing import AsyncGenerator, Dict, List
 
 import httpx
 
+from pipeline import build_pipeline
 from tts_guard import GuardedOpenAISpeechSynthesizer
 
 HAS_AIAVATAR = importlib.util.find_spec("aiavatar") is not None
@@ -96,14 +98,6 @@ class ScriptedLLM(LLMService):
         yield LLMResponse(context_id=context_id, text="Acknowledged.")
 
 
-class NullPerformanceRecorder:
-    def record(self, performance):
-        pass
-
-    def close(self):
-        pass
-
-
 @unittest.skipUnless(HAS_AIAVATAR, "aiavatar runtime dependencies not installed")
 class WakeWordTests(unittest.TestCase):
     maxDiff = None
@@ -123,42 +117,68 @@ class WakeWordTests(unittest.TestCase):
         except queue.Empty:
             return None
 
-    def _build_server(self, tmpdir: str, wakewords):
+    def _build_server(self, tmpdir: str, wakewords, stt_sample_rate: int = 16000,
+                      recording_enabled: bool = False):
         llm = ScriptedLLM(os.path.join(tmpdir, "aiavatar.db"))
+        vad = ScriptedVAD()
+        stt = SpeechRecognizerDummy(recognized_text="unused")
+        tts = GuardedOpenAISpeechSynthesizer(
+            openai_api_key="none",
+            base_url="http://tts.internal/v1",
+            model="bluev3",
+            speaker="mia",
+            sample_rate=16000,
+        )
+        settings = {
+            "server": {
+                "wakewords": wakewords,
+                "wakeword_timeout": 60.0,
+                "merge_request_threshold": 0.0,
+                "merge_request_prefix": "merged: ",
+                "timestamp_interval_seconds": 0.0,
+                "timestamp_prefix": "$t ",
+                "timestamp_timezone": "UTC",
+                "invoke_queue_idle_timeout": 10.0,
+                "invoke_timeout": 60.0,
+                "use_invoke_queue": True,
+                "insert_channel_tag": False,
+                "debug": False,
+            },
+            "stt": {"sample_rate": stt_sample_rate},
+            "recording": {
+                "voice_enabled": recording_enabled,
+                "voice_dir": os.path.join(tmpdir, "recorded"),
+            },
+        }
+        sts = build_pipeline(
+            settings,
+            vad=vad,
+            stt=stt,
+            llm=llm,
+            tts=tts,
+            db_path=os.path.join(tmpdir, "aiavatar.db"),
+        )
         server = AIAvatarWebSocketServer(
             channel="voice",
-            db_connection_str=os.path.join(tmpdir, "aiavatar.db"),
-            voice_recorder_dir=os.path.join(tmpdir, "recorded"),
-            voice_recorder_enabled=False,
             response_audio_chunk_size=4096,
-            vad=ScriptedVAD(),
-            stt=SpeechRecognizerDummy(recognized_text="unused"),
+            sts=sts,
+            vad=vad,
+            stt=stt,
             llm=llm,
-            tts=GuardedOpenAISpeechSynthesizer(
-                openai_api_key="none",
-                base_url="http://tts.internal/v1",
-                model="bluev3",
-                speaker="mia",
-                sample_rate=16000,
-            ),
-            performance_recorder=NullPerformanceRecorder(),
-            wakewords=wakewords,
-            wakeword_timeout=60.0,
-            merge_request_threshold=0.0,
-            use_invoke_queue=True,
+            tts=tts,
+            debug=False,
         )
-        tts = server.sts.tts
         tts.http_client = httpx.AsyncClient(transport=httpx.MockTransport(
             lambda request: httpx.Response(200, headers={"content-type": "audio/wav"},
                                            content=_make_wav(44100, 0.1))
         ))
         app = FastAPI()
         app.include_router(server.get_websocket_router(path="/ws"))
-        return app, llm
+        return app, llm, sts
 
-    def _run_scenario(self, tmpdir: str, wakewords, turns):
+    def _run_scenario(self, tmpdir: str, wakewords, turns, **build_kwargs):
         """Send each turn over one WebSocket session; return (llm calls, frame types)."""
-        app, llm = self._build_server(tmpdir, wakewords=wakewords)
+        app, llm, _ = self._build_server(tmpdir, wakewords=wakewords, **build_kwargs)
         outcome = None
         # The client drop at session close raises WebSocketDisconnect(1000) out of
         # websocket_endpoint, exactly as production logs when the firmware bounces
@@ -258,7 +278,7 @@ class WakeWordTests(unittest.TestCase):
         self.assertIn("final", results[1])
         self.assertNotIn("error", results[1])
 
-    def test_head_pat_invocation_while_asleep_terminates_without_llm(self):
+    def test_head_pat_invocation_is_intentional_and_processed_while_asleep(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             calls, results = self._run_scenario(
                 tmpdir,
@@ -270,10 +290,94 @@ class WakeWordTests(unittest.TestCase):
                     "text": "head pat",
                 }],
             )
-        self.assertEqual(calls, 0)
-        self.assertIn("start", results[0])
+        self.assertEqual(calls, 1)
+        self.assertIn("chunk", results[0])
         self.assertIn("final", results[0])
         self.assertNotIn("error", results[0])
+
+    def test_camera_invocation_while_asleep_is_intentional_and_processed(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            calls, results = self._run_scenario(
+                tmpdir,
+                wakewords=[WAKE_WORD],
+                turns=[{
+                    "type": "invoke",
+                    "session_id": "sess-1",
+                    "user_id": "user-1",
+                    "text": "what do you see?",
+                    "files": [{"url": "data:image/jpeg;base64,AAAA"}],
+                }],
+            )
+        self.assertEqual(calls, 1)
+        self.assertIn("chunk", results[0])
+        self.assertIn("final", results[0])
+        self.assertNotIn("error", results[0])
+
+    def test_audio_bearing_invocation_is_still_wake_word_gated(self):
+        # Only microphone-free invocations count as intentional device events;
+        # audio-bearing turns go through wake-word filtering like ambient speech.
+        with tempfile.TemporaryDirectory() as tmpdir:
+            calls, results = self._run_scenario(
+                tmpdir,
+                wakewords=[WAKE_WORD],
+                turns=[{
+                    "type": "invoke",
+                    "session_id": "sess-1",
+                    "user_id": "user-1",
+                    "text": "transcribe this",
+                    "audio_data": base64.b64encode(b"\x00\x00" * 1600).decode(),
+                }],
+            )
+        self.assertEqual(calls, 0)
+        self.assertIn("final", results[0])
+        self.assertNotIn("error", results[0])
+        self.assertNotIn("chunk", results[0])
+
+    def test_voice_recorder_wav_headers_match_configured_sample_rate(self):
+        for stt_sample_rate in (16000, 8000):
+            with self.subTest(sample_rate=stt_sample_rate):
+                with tempfile.TemporaryDirectory() as tmpdir:
+                    app, llm, sts = self._build_server(
+                        tmpdir, wakewords=None, stt_sample_rate=stt_sample_rate,
+                        recording_enabled=True,
+                    )
+                    self.assertEqual(
+                        sts.voice_recorder.sample_rate, stt_sample_rate,
+                        "configured STT sample rate must reach the voice recorder",
+                    )
+                    try:
+                        with TestClient(app) as client, client.websocket_connect("/ws") as ws:
+                            ws.send_text(json.dumps({
+                                "type": "start",
+                                "session_id": "sess-1",
+                                "user_id": "user-1",
+                                "channel": "voice",
+                            }))
+                            ws.receive_text()
+                            ws.send_text(json.dumps({
+                                "type": "data",
+                                "session_id": "sess-1",
+                                "audio_data": base64.b64encode(b"\x00\x00" * 1600).decode(),
+                            }))
+                            while True:
+                                raw = self._recv_with_timeout(ws)
+                                assert raw is not None, "no terminal frame received"
+                                if json.loads(raw)["type"] in ("final", "error", "canceled"):
+                                    break
+                    except WebSocketDisconnect:
+                        pass
+
+                    recorded = os.listdir(os.path.join(tmpdir, "recorded"))
+                    # Only request audio carries the microphone rate; response
+                    # voices are stored at the TTS output rate by design.
+                    requests = [name for name in recorded if name.endswith("_request.wav")]
+                    self.assertTrue(requests, "no request audio recorded")
+                    for name in requests:
+                        with wave.open(os.path.join(tmpdir, "recorded", name), "rb") as wf:
+                            self.assertEqual(wf.getframerate(), stt_sample_rate)
+                            self.assertEqual(wf.getnchannels(), 1)
+                            self.assertEqual(wf.getsampwidth(), 2)
+                            self.assertEqual(wf.getcomptype(), "NONE")
 
     def test_no_wakewords_keeps_every_utterance_awake(self):
         with tempfile.TemporaryDirectory() as tmpdir:

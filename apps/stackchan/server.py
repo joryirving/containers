@@ -26,6 +26,7 @@ from aiavatar.sts.vad.stream import SileroStreamSpeechDetector
 from aiavatar.sts.stt.openai import OpenAISpeechRecognizer
 from aiavatar.sts.llm.chatgpt import ChatGPTService
 from request_contract import prepare_voice_request
+from pipeline import build_pipeline
 from runtime_config import CONFIG_FILE_ENV, load_config_file, resolve_settings
 from server_config import DEFAULT_OPENAI_BASE_URL, resolve_provider_key
 from tts_guard import GuardedOpenAISpeechSynthesizer
@@ -35,8 +36,8 @@ SETTINGS = resolve_settings(
     os.environ,
     load_config_file(CONFIG_FILE) if CONFIG_FILE else None,
 )
-SERVER_SETTINGS, VAD_SETTINGS, STT_SETTINGS, LLM_SETTINGS, TTS_SETTINGS, RECORDING_SETTINGS = (
-    SETTINGS[name] for name in ("server", "vad", "stt", "llm", "tts", "recording")
+SERVER_SETTINGS, VAD_SETTINGS, STT_SETTINGS, LLM_SETTINGS, TTS_SETTINGS = (
+    SETTINGS[name] for name in ("server", "vad", "stt", "llm", "tts")
 )
 
 OPENAI_API_KEY = os.environ["OPENAI_API_KEY"]
@@ -157,30 +158,24 @@ tts = GuardedOpenAISpeechSynthesizer(
     debug=DEBUG,
 )
 
-aiavatar_app = AIAvatarWebSocketServer(
-    channel=SERVER_SETTINGS["channel"],
-    api_key=WS_API_KEY,
-    db_connection_str=DB_PATH,
-    voice_recorder_dir=RECORDING_SETTINGS["voice_dir"],
-    voice_recorder_enabled=RECORDING_SETTINGS["voice_enabled"],
-    response_audio_chunk_size=SERVER_SETTINGS["response_audio_chunk_size"],
+sts_pipeline = build_pipeline(
+    SETTINGS,
     vad=vad,
     stt=stt,
     llm=llm,
     tts=tts,
-    wakewords=SERVER_SETTINGS["wakewords"],
-    wakeword_timeout=SERVER_SETTINGS["wakeword_timeout"],
-    merge_request_threshold=SERVER_SETTINGS["merge_request_threshold"],
-    merge_request_prefix=SERVER_SETTINGS["merge_request_prefix"],
-    timestamp_interval_seconds=SERVER_SETTINGS["timestamp_interval_seconds"],
-    timestamp_prefix=SERVER_SETTINGS["timestamp_prefix"],
-    timestamp_timezone=SERVER_SETTINGS["timestamp_timezone"],
+    db_path=DB_PATH,
+)
+
+# The pipeline owns wake words, merging, timestamps, recording, and queue
+# behaviour; the adapter only adds WebSocket transport, auth, and framing.
+aiavatar_app = AIAvatarWebSocketServer(
+    channel=SERVER_SETTINGS["channel"],
+    api_key=WS_API_KEY,
+    response_audio_chunk_size=SERVER_SETTINGS["response_audio_chunk_size"],
+    sts=sts_pipeline,
     mute_on_barge_in=SERVER_SETTINGS["mute_on_barge_in"],
-    invoke_queue_idle_timeout=SERVER_SETTINGS["invoke_queue_idle_timeout"],
-    invoke_timeout=SERVER_SETTINGS["invoke_timeout"],
-    use_invoke_queue=SERVER_SETTINGS["use_invoke_queue"],
     send_voiced=SERVER_SETTINGS["send_voiced"],
-    insert_channel_tag=SERVER_SETTINGS["insert_channel_tag"],
     debug=DEBUG,
 )
 

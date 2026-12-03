@@ -49,7 +49,7 @@ suite = unittest.defaultTestLoader.discover("/src", pattern="test_*.py")
 result = unittest.TextTestRunner(verbosity=2).run(suite)
 assert result.wasSuccessful(), "unit tests failed"
 assert not result.skipped, f"unexpected skipped tests: {result.skipped}"
-assert result.testsRun >= 44, f"expected at least 44 tests, ran {result.testsRun}"
+assert result.testsRun >= 49, f"expected at least 49 tests, ran {result.testsRun}"
 `)
 
 	testhelpers.TestExecSucceeds(t, c, "python", "-c", "import os; assert os.getuid() == 65534 and os.getgid() == 65534")
@@ -74,6 +74,10 @@ assert server.aiavatar_app.sts.invoke_timeout == 60.0
 assert server.vad.segment_silence_threshold == 0.05
 assert server.aiavatar_app.sts.wakewords is None
 assert server.aiavatar_app.sts.insert_channel_tag is False
+from pipeline import DeviceEventAwarePipeline
+assert isinstance(server.aiavatar_app.sts, DeviceEventAwarePipeline)
+assert server.stt.sample_rate == 16000
+assert server.aiavatar_app.sts.voice_recorder.sample_rate == server.stt.sample_rate
 assert not any([
     server.stt.debug,
     server.vad.debug,
@@ -154,6 +158,7 @@ for env_key, setting_key, bad_val in [
     ("TTS_SAMPLE_RATE", "tts.sample_rate", "0"),
     ("INVOKE_TIMEOUT", "server.invoke_timeout", "nan"),
     ("VAD_SEGMENT_SILENCE_THRESHOLD", "vad.segment_silence_threshold", "-0.1"),
+    ("AUDIO_CHUNK_SIZE", "server.response_audio_chunk_size", "4097"),
     ("DEBUG", "server.debug", "maybe"),
 ]:
     env = {**os.environ, "DB_PATH": "/tmp/invalid-check.db", env_key: bad_val}
@@ -176,13 +181,16 @@ server:
   wakeword_timeout: 45.0
   invoke_timeout: 120
   merge_request_threshold: 1.5
+  response_audio_chunk_size: 8192
   timestamp_timezone: America/Edmonton
 vad:
   segment_silence_threshold: 0.08
   max_duration: 15.0
+  channels: 1
 stt:
   model: whisper-large
   language: en
+  sample_rate: 16000
 llm:
   temperature: 0.4
   system_prompt: You are a helpful robot.
@@ -203,14 +211,17 @@ assert server.aiavatar_app.sts.wakewords == ["miso", "stackchan"]
 assert server.aiavatar_app.sts.wakeword_timeout == 45.0
 assert server.aiavatar_app.sts.invoke_timeout == 120.0
 assert server.aiavatar_app.sts.merge_request_threshold == 1.5
+assert server.aiavatar_app.response_audio_chunk_size == 8192
 assert server.vad.segment_silence_threshold == 0.08
 assert server.vad.max_duration == 15.0
 assert server.stt.model == "whisper-large"
+assert server.stt.sample_rate == 16000
 assert server.llm.temperature == 0.4
 assert server.llm.system_prompt == "You are a helpful robot."
 assert server.tts.sample_rate == 16000
 assert server.tts.cache_dir == "/data/tts-cache"
 assert server.aiavatar_app.sts.voice_recorder_enabled is True
+assert server.aiavatar_app.sts.voice_recorder.sample_rate == server.stt.sample_rate
 assert str(server.aiavatar_app.sts.voice_recorder.record_dir) == "/data/recorded"
 
 # Explicit env still wins over the YAML file.
@@ -226,6 +237,9 @@ for yaml_body, expected in [
     ("server:\n  not_a_setting: 1", "server.not_a_setting"),
     ("camera:\n  enabled: true", "unknown configuration section 'camera'"),
     ("tts:\n  audio_format: mp3", "tts.audio_format must be 'wav'"),
+    ("server:\n  response_audio_chunk_size: 4097", "must be a positive multiple of 2 bytes"),
+    ("vad:\n  channels: 2", "vad.channels must be 1"),
+    ("llm:\n  temperature: .nan", "must be a finite number"),
     ("server: !!python/object/apply:os.system ['id']", "not valid YAML"),
 ]:
     path = "/tmp/bad-config.yaml"
