@@ -72,6 +72,11 @@ from tts_guard import GuardedOpenAISpeechSynthesizer
 assert isinstance(server.tts, GuardedOpenAISpeechSynthesizer)
 assert server.aiavatar_app.sts.invoke_timeout == 60.0
 assert server.vad.segment_silence_threshold == 0.05
+import torch
+model = server.vad.get_session("smoke-test").vad_iterator.model
+with torch.no_grad():
+    probability = model(torch.zeros(512), 16000).item()
+assert 0.0 <= probability <= 1.0
 assert server.aiavatar_app.sts.wakewords is None
 assert server.aiavatar_app.sts.insert_channel_tag is False
 from pipeline import DeviceEventAwarePipeline

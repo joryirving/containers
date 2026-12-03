@@ -16,7 +16,12 @@ variable "TORCH_VERSION" {
   // CPU wheels on download.pytorch.org/whl/cpu; the Python base image in the
   // Dockerfile must stay on a minor with published wheels for this pin.
   // renovate: datasource=pypi depName=torch
-  default = "2.7.1"
+  default = "2.15.0"
+}
+
+variable "TORCHAUDIO_VERSION" {
+  // renovate: datasource=pypi depName=torchaudio
+  default = "2.11.1"
 }
 
 group "default" {
@@ -28,6 +33,7 @@ target "image" {
   args = {
     VERSION = "${VERSION}"
     TORCH_VERSION = "${TORCH_VERSION}"
+    TORCHAUDIO_VERSION = "${TORCHAUDIO_VERSION}"
   }
   labels = {
     "org.opencontainers.image.source" = "${SOURCE}"
