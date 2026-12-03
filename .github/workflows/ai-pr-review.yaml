@@ -2,16 +2,12 @@ name: AI PR Review
 
 on:
   pull_request:
-    # `labeled` enables the one-click re-review: add the `ai-review` label to
-    # force a fresh review (only write/triage can label — self-authorizing).
     types: [opened, reopened, synchronize, ready_for_review, labeled]
-  issue_comment:
+  issue_comment: # zizmor: ignore[dangerous-triggers] -- commenter authorization and exact-head eligibility checked before checkout
     types: [created]
   workflow_dispatch:
 
 concurrency:
-  # `labeled` events get their own group so an auto-applied label can't cancel
-  # the in-flight opened/synchronize review.
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.event.issue.number || github.ref }}${{ github.event.action == 'labeled' && format('-label-{0}', github.run_id) || '' }}${{ github.event_name == 'issue_comment' && '-comment' || '' }}
   cancel-in-progress: true
 
@@ -21,14 +17,9 @@ permissions:
 
 jobs:
   review:
-    # Same-repository, non-draft PRs only: fork pull_request runs get no
-    # secrets, so they would fail at the app-token step.
     if: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.id == github.repository_id && !github.event.pull_request.draft) || github.event_name == 'workflow_dispatch' || (github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.body == '/ai-review') }}
     runs-on: ubuntu-latest
     steps:
-      # A comment event runs the default-branch workflow, not the PR head.
-      # Resolve and validate the exact same-repo, non-draft PR head before
-      # privileged checkout/token creation; forks use their separate path.
       - name: Resolve PR head for comment re-review
         id: prctx
         if: github.event_name == 'issue_comment'
@@ -36,8 +27,34 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.issue.number }}
           REPOSITORY_ID: ${{ github.repository_id }}
+          COMMENTER: ${{ github.event.comment.user.login }}
         run: |
           set -euo pipefail
+          skip() {
+            echo "eligible=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping comment review: $1" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          }
+
+          [[ "$COMMENTER" =~ ^[A-Za-z0-9-]{1,39}(\[bot\])?$ ]] || skip "invalid commenter login"
+
+          api_login="${COMMENTER//\[/%5B}"
+          api_login="${api_login//\]/%5D}"
+
+          perm_raw="$(gh api "repos/${GITHUB_REPOSITORY}/collaborators/${api_login}/permission")" \
+            || skip "permission lookup failed"
+
+          jq -e 'type == "object"' >/dev/null <<< "$perm_raw" \
+            || skip "invalid permission response"
+
+          permission="$(jq -r '.permission // empty' <<< "$perm_raw")"
+          role_name="$(jq -r '.role_name // empty' <<< "$perm_raw")"
+
+          authorized=false
+          case "$permission" in admin|write) authorized=true ;; esac
+          case "$role_name" in admin|maintain|write|triage) authorized=true ;; esac
+
+          "$authorized" || skip "commenter lacks write or triage access"
           [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]] || { echo "::error::Invalid PR number"; exit 1; }
           pr_json="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}")"
           if [[ "$(jq -r '.state' <<< "$pr_json")" != "open" ||
@@ -76,34 +93,35 @@ jobs:
         env:
           PR_REVIEWER_GATE_HEAD_SHA: ${{ steps.prctx.outputs.head_sha }}
         with:
-          github-token: ${{ steps.app-token.outputs.token }}
-          pr-number: ${{ github.event.pull_request.number || github.event.issue.number }}
+          ai-api-format: ${{ vars.PRIMARY_FORMAT }}
+          ai-api-key: ${{ secrets.LITELLM_API_KEY }}
           ai-base-url: ${{ vars.LITELLM_URL }}
           ai-extra-headers: |
             x-litellm-session-id: prreview-${{ github.run_id }}-${{ github.run_attempt }}
-          ai-api-format: ${{ vars.PRIMARY_FORMAT }}
-          ai-specialist-anthropic-effort-support: 'true'
-          ai-model: ${{ vars.PRIMARY_MODEL }}
-          primary-model-context-tokens: ${{ vars.PRIMARY_CONTEXT_TOKENS }}
-          ai-api-key: ${{ secrets.LITELLM_API_KEY }}
-          ai-response-format: json_object
-          ai-fallback-base-url: ${{ vars.LITELLM_URL }}
           ai-fallback-api-format: ${{ vars.FALLBACK_FORMAT }}
-          ai-fallback-model: ${{ vars.FALLBACK_MODEL }}
-          fallback-model-context-tokens: ${{ vars.FALLBACK_CONTEXT_TOKENS }}
           ai-fallback-api-key: ${{ secrets.LITELLM_API_KEY }}
-          review-routing-mode: auto
-          repository-skills: "true"
-          review-verbosity: concise
-          ai-smart-base-url: ${{ vars.LITELLM_URL }}
+          ai-fallback-base-url: ${{ vars.LITELLM_URL }}
+          ai-fallback-model: ${{ vars.FALLBACK_MODEL }}
+          ai-model: ${{ vars.PRIMARY_MODEL }}
+          ai-reasoning-effort: ${{ vars.REASONING_EFFORT }}
+          ai-response-format: json_object
           ai-smart-api-format: ${{ vars.SMART_FORMAT }}
-          ai-smart-model: ${{ vars.SMART_MODEL }}
-          smart-model-context-tokens: ${{ vars.SMART_CONTEXT_TOKENS }}
           ai-smart-api-key: ${{ secrets.LITELLM_API_KEY }}
+          ai-smart-base-url: ${{ vars.LITELLM_URL }}
+          ai-smart-model: ${{ vars.SMART_MODEL }}
+          ai-specialist-anthropic-effort-support: "true"
+          allow-approve: "true"
           allowed-source-hosts: "*"
           ci-timeout-sec: "1200"
-          tool-allowed-gh-api-repos: "*"
-          standards-file-candidates: "AGENTS.md,.agents/*"
           claim-falsification: "true"
+          fallback-model-context-tokens: ${{ vars.FALLBACK_CONTEXT_TOKENS }}
+          github-token: ${{ steps.app-token.outputs.token }}
+          pr-number: ${{ github.event.pull_request.number || github.event.issue.number }}
+          primary-model-context-tokens: ${{ vars.PRIMARY_CONTEXT_TOKENS }}
           publish-mode: review_verdict
-          allow-approve: "true"
+          repository-skills: "true"
+          review-routing-mode: auto
+          review-verbosity: concise
+          smart-model-context-tokens: ${{ vars.SMART_CONTEXT_TOKENS }}
+          standards-file-candidates: "AGENTS.md,.agents/*"
+          tool-allowed-gh-api-repos: "*"
