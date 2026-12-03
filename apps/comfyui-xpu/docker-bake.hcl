@@ -28,7 +28,6 @@ target "image" {
   args = {
     XPU_TARGET = "${XPU_TARGET}"
     VERSION = "${VERSION}"
-    COMFYUI_VERSION = "${VERSION}"
   }
   labels = {
     "org.opencontainers.image.source" = "${SOURCE}"

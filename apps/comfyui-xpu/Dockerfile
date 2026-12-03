@@ -25,7 +25,7 @@ ARG ONEDNN_PATCH_SHA256=0a7afff4134f115b4bc53f46301ca3d62b1c11dc02e32c64635c4697
 # target and must not be reused on, or built from, BMG artifacts.
 ARG XPU_TARGET=ptl-h
 ARG MAX_JOBS=8
-ARG VERSION=0.47.0
+ARG VERSION
 ARG IMAGE_TAG=${VERSION}
 
 ARG SYCL_TLA_REPOSITORY=https://github.com/intel/sycl-tla.git
@@ -36,7 +36,6 @@ ARG LLM_SCALER_REPOSITORY=https://github.com/intel/llm-scaler.git
 # from this revision. Bump only together with a rebuild on the target host.
 ARG LLM_SCALER_COMMIT=2f032c556f5df4348bd1012e07270889cb65d9ae
 ARG COMFYUI_REPOSITORY=https://github.com/Comfy-Org/ComfyUI.git
-ARG COMFYUI_VERSION=0.47.0
 ARG COMFY_KITCHEN_REPOSITORY=https://github.com/xiangyuT/comfy-kitchen-xpu.git
 ARG COMFY_KITCHEN_COMMIT=f27f58782c51b6ab314b4cc0f6e65c8a6bafa277
 ARG COMFY_KITCHEN_VERSION=0.2.41
@@ -213,7 +212,7 @@ RUN cd /llm && \
 FROM python-base AS comfyui-deps
 
 ARG COMFYUI_REPOSITORY
-ARG COMFYUI_VERSION
+ARG VERSION
 ARG COMFY_KITCHEN_VERSION
 ARG COMFY_AIMDO_VERSION
 ARG COMFY_GGUF_REPOSITORY
@@ -227,9 +226,9 @@ ARG COMFY_ESSENTIALS_COMMIT
 # ahead of the native-source branches for Docker cache reuse.
 RUN --mount=type=cache,target=/root/.cache/pip \
     cd /llm && \
-    git clone --filter=blob:none --branch "v${COMFYUI_VERSION}" --depth 1 \
+    git clone --filter=blob:none --branch "v${VERSION}" --depth 1 \
         "${COMFYUI_REPOSITORY}" ComfyUI && \
-    grep -q "\"${COMFYUI_VERSION}\"" /llm/ComfyUI/comfyui_version.py && \
+    grep -q "\"${VERSION}\"" /llm/ComfyUI/comfyui_version.py && \
     grep -Ev \
         '^(torch|torchvision|torchaudio)([[:space:]<>=!~].*)?$|^(comfy-kitchen|comfy-aimdo)==' \
         /llm/ComfyUI/requirements.txt \
@@ -428,7 +427,7 @@ ARG ONEDNN_SOURCE_REPOSITORY
 ARG ONEDNN_SOURCE_COMMIT
 ARG ONEDNN_PATCH_SHA256
 ARG SYCL_TLA_COMMIT
-ARG COMFYUI_VERSION
+ARG VERSION
 ARG COMFY_KITCHEN_REPOSITORY
 ARG COMFY_KITCHEN_COMMIT
 ARG COMFY_KITCHEN_VERSION
@@ -478,7 +477,7 @@ COPY --from=llm-scaler /llm-scaler/omni/ComfyUI-OmniXPU /llm/ComfyUI/custom_node
 # validation. This records transitive ComfyUI and custom-node packages,
 # including the frontend/templates/manager versions ComfyUI declares.
 RUN mkdir -p /llm/manifests && \
-    printf '%s\n' "${COMFYUI_VERSION}" > /llm/manifests/comfyui-version.txt && \
+    printf '%s\n' "${VERSION}" > /llm/manifests/comfyui-version.txt && \
     sha256sum /wheels/providers/*.whl \
         > /llm/manifests/xpu-runtime-providers.sha256 && \
     pip freeze --all | LC_ALL=C sort \
@@ -615,7 +614,7 @@ LABEL org.opencontainers.image.version="${IMAGE_TAG}" \
       com.intel.omni.onednn.patch.sha256="${ONEDNN_PATCH_SHA256}" \
       com.intel.omni.xpu-target="${XPU_TARGET}" \
       com.intel.omni.sycl-tla.revision="${SYCL_TLA_COMMIT}" \
-      com.intel.omni.comfyui.version="${COMFYUI_VERSION}" \
+      com.intel.omni.comfyui.version="${VERSION}" \
       com.intel.omni.comfy-kitchen.version="${COMFY_KITCHEN_VERSION}" \
       com.intel.omni.comfy-aimdo.version="${COMFY_AIMDO_VERSION}" \
       com.intel.omni.comfy-kitchen-xpu-runtime.repository="${COMFY_KITCHEN_REPOSITORY}" \
