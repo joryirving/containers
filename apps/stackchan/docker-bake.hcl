@@ -16,7 +16,7 @@ variable "TORCH_VERSION" {
   // CPU wheels on download.pytorch.org/whl/cpu; the Python base image in the
   // Dockerfile must stay on a minor with published wheels for this pin.
   // renovate: datasource=pypi depName=torch
-  default = "2.7.1"
+  default = "2.15.0"
 }
 
 group "default" {
