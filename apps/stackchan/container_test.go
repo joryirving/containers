@@ -169,7 +169,7 @@ for env_key, setting_key, bad_val in [
 
 	// The YAML configuration surface: a mounted file tunes upstream settings
 	// without an image change, and bad files fail startup with named keys only.
-	testhelpers.TestExecSucceeds(t, c, "python", "-c", `import os
+	testhelpers.TestExecSucceeds(t, c, "python", "-c", `import os, subprocess, sys
 config = """
 server:
   wakewords: [miso, stackchan]
@@ -196,7 +196,8 @@ recording:
 with open("/tmp/stackchan-config.yaml", "w") as config_file:
     config_file.write(config)
 
-env = {**os.environ, "DB_PATH": "/tmp/yaml-check.db", "CONFIG_FILE": "/tmp/stackchan-config.yaml"}
+os.environ["DB_PATH"] = "/tmp/yaml-check.db"
+os.environ["CONFIG_FILE"] = "/tmp/stackchan-config.yaml"
 import server
 assert server.aiavatar_app.sts.wakewords == ["miso", "stackchan"]
 assert server.aiavatar_app.sts.wakeword_timeout == 45.0
@@ -213,10 +214,10 @@ assert server.aiavatar_app.sts.voice_recorder_enabled is True
 assert str(server.aiavatar_app.sts.voice_recorder.record_dir) == "/data/recorded"
 
 # Explicit env still wins over the YAML file.
-env["INVOKE_TIMEOUT"] = "180"
 proc = subprocess.run(
     [sys.executable, "-c", "import server; assert server.aiavatar_app.sts.invoke_timeout == 180.0"],
-    env=env, capture_output=True, text=True,
+    env={**os.environ, "INVOKE_TIMEOUT": "180"},
+    capture_output=True, text=True,
 )
 assert proc.returncode == 0, proc.stderr
 `)
