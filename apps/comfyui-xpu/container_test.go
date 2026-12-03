@@ -81,10 +81,28 @@ func Test(t *testing.T) {
 	testhelpers.TestCommandSucceeds(t, image, nil, "/bin/bash", "-c", `set -eo pipefail; export CLI_ARGS='--enable-dynamic-vram --disable-dynamic-vram'; if /llm/entrypoints/start_comfyui.sh > /tmp/dynamic-test.log 2>&1; then exit 1; fi; grep -q 'choose only one DynamicVRAM' /tmp/dynamic-test.log`)
 	// Resolve and inspect the native hook without initializing an XPU device.
 	testhelpers.TestCommandSucceeds(t, image, nil, "/bin/bash", "-c", `set -eo pipefail; hook=$(python /llm/ComfyUI/custom_nodes/ComfyUI-OmniXPU/runtime_bootstrap.py --allocator-preload-path); test -r "$hook"; for symbol in xpu_ur_hook_is_interposed xpu_ur_hook_enable xpu_ur_hook_disable xpu_ur_hook_get_stats; do nm -D "$hook" | grep -q " $symbol$"; done`)
-	testhelpers.TestCommandSucceeds(t, image, nil, "/bin/sh", "-c", "grep -q '__version__ = \"0.45.0\"' /llm/ComfyUI/comfyui_version.py")
+	// The checked-out ComfyUI must match the version the image was built for.
+	testhelpers.TestCommandSucceeds(t, image, nil, "/bin/sh", "-c", `test "$(cat /llm/manifests/comfyui-version.txt)" = "$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' /llm/ComfyUI/comfyui_version.py)"`)
 
-	// Every pinned distribution, read from metadata only (no torch import).
-	testhelpers.TestCommandSucceeds(t, image, nil, "/opt/venv/bin/python", "-c", "import importlib.metadata as m; v = m.version; assert v('torch') == '2.14.0+xpu'; assert v('torchvision') == '0.29.0+xpu'; assert v('torchaudio') == '2.11.0+xpu'; assert v('comfyui-frontend-package') == '1.58.5'; assert v('comfyui-workflow-templates') == '0.11.105'; assert v('comfyui-manager') == '4.2.2'; assert v('comfy-kitchen') == '0.2.41'; assert v('comfy-aimdo') == '0.6.0'; assert v('comfy-kitchen-xpu-runtime') == '0.2.41'; assert v('comfy-aimdo-xpu-runtime') == '0.6.0'; assert v('omni-xpu-kernel')")
+	// Every image-pinned distribution, read from metadata only (no torch import).
+	testhelpers.TestCommandSucceeds(t, image, nil, "/opt/venv/bin/python", "-c", "import importlib.metadata as m; v = m.version; assert v('torch') == '2.14.0+xpu'; assert v('torchvision') == '0.29.0+xpu'; assert v('torchaudio') == '2.11.0+xpu'; assert v('comfy-kitchen') == '0.2.41'; assert v('comfy-aimdo') == '0.6.0'; assert v('comfy-kitchen-xpu-runtime') == '0.2.41'; assert v('comfy-aimdo-xpu-runtime') == '0.6.0'; assert v('omni-xpu-kernel')")
+
+	// ComfyUI-managed distributions must match ComfyUI's own pins, so a
+	// ComfyUI bump does not require editing this test.
+	testhelpers.TestCommandSucceeds(t, image, nil, "/opt/venv/bin/python", "-c", `import importlib.metadata as m
+def pinned(path):
+    out = {}
+    for line in open(path):
+        line = line.split("#", 1)[0].strip()
+        if "==" in line and not line.startswith("-"):
+            name, version = line.split("==", 1)
+            out[name.strip().lower()] = version.strip()
+    return out
+req = pinned("/llm/ComfyUI/requirements.txt")
+mgr = pinned("/llm/ComfyUI/manager_requirements.txt")
+for name in ("comfyui-frontend-package", "comfyui-workflow-templates"):
+    assert m.version(name) == req[name], (name, m.version(name), req[name])
+assert m.version("comfyui-manager") == mgr["comfyui_manager"], (m.version("comfyui-manager"), mgr["comfyui_manager"])`)
 
 	// The ptl-h AOT lock must survive packaging: the kernel wheel version
 	// carries the target, and the kitchen provider wheel records the runtime
@@ -103,7 +121,7 @@ func Test(t *testing.T) {
 
 	// Dependency snapshot and provider wheel digests (the latter is verifiable
 	// against the wheels the image keeps under /wheels/providers).
-	testhelpers.TestCommandSucceeds(t, image, nil, "/bin/sh", "-c", "grep -q 'comfyui_frontend_package==1.58.5' /llm/manifests/comfyui-python-freeze.txt && test ! -d /wheels")
+	testhelpers.TestCommandSucceeds(t, image, nil, "/bin/sh", "-c", "grep -q '^comfyui_frontend_package==' /llm/manifests/comfyui-python-freeze.txt && test ! -d /wheels")
 
 	// onednn identity: the venv's libdnnl is the patched 3.11.2 source build,
 	// not the PyPI distribution's DSO.
