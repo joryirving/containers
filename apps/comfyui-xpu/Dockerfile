@@ -25,7 +25,7 @@ ARG ONEDNN_PATCH_SHA256=0a7afff4134f115b4bc53f46301ca3d62b1c11dc02e32c64635c4697
 # target and must not be reused on, or built from, BMG artifacts.
 ARG XPU_TARGET=ptl-h
 ARG MAX_JOBS=8
-ARG VERSION=0.45.0
+ARG VERSION
 ARG IMAGE_TAG=${VERSION}
 
 ARG SYCL_TLA_REPOSITORY=https://github.com/intel/sycl-tla.git
@@ -36,10 +36,6 @@ ARG LLM_SCALER_REPOSITORY=https://github.com/intel/llm-scaler.git
 # from this revision. Bump only together with a rebuild on the target host.
 ARG LLM_SCALER_COMMIT=2f032c556f5df4348bd1012e07270889cb65d9ae
 ARG COMFYUI_REPOSITORY=https://github.com/Comfy-Org/ComfyUI.git
-ARG COMFYUI_VERSION=0.45.0
-ARG COMFYUI_FRONTEND_VERSION=1.58.5
-ARG COMFYUI_WORKFLOW_TEMPLATES_VERSION=0.11.105
-ARG COMFYUI_MANAGER_VERSION=4.2.2
 ARG COMFY_KITCHEN_REPOSITORY=https://github.com/xiangyuT/comfy-kitchen-xpu.git
 ARG COMFY_KITCHEN_COMMIT=f27f58782c51b6ab314b4cc0f6e65c8a6bafa277
 ARG COMFY_KITCHEN_VERSION=0.2.41
@@ -216,10 +212,7 @@ RUN cd /llm && \
 FROM python-base AS comfyui-deps
 
 ARG COMFYUI_REPOSITORY
-ARG COMFYUI_VERSION
-ARG COMFYUI_FRONTEND_VERSION
-ARG COMFYUI_WORKFLOW_TEMPLATES_VERSION
-ARG COMFYUI_MANAGER_VERSION
+ARG VERSION
 ARG COMFY_KITCHEN_VERSION
 ARG COMFY_AIMDO_VERSION
 ARG COMFY_GGUF_REPOSITORY
@@ -233,21 +226,16 @@ ARG COMFY_ESSENTIALS_COMMIT
 # ahead of the native-source branches for Docker cache reuse.
 RUN --mount=type=cache,target=/root/.cache/pip \
     cd /llm && \
-    git clone --filter=blob:none --branch "v${COMFYUI_VERSION}" --depth 1 \
+    git clone --filter=blob:none --branch "v${VERSION}" --depth 1 \
         "${COMFYUI_REPOSITORY}" ComfyUI && \
-    grep -q "\"${COMFYUI_VERSION}\"" /llm/ComfyUI/comfyui_version.py && \
+    grep -q "\"${VERSION}\"" /llm/ComfyUI/comfyui_version.py && \
     grep -Ev \
-        '^(torch|torchvision|torchaudio)([[:space:]<>=!~].*)?$|^(comfyui-frontend-package|comfyui-workflow-templates|comfy-kitchen|comfy-aimdo)==' \
+        '^(torch|torchvision|torchaudio)([[:space:]<>=!~].*)?$|^(comfy-kitchen|comfy-aimdo)==' \
         /llm/ComfyUI/requirements.txt \
         > /tmp/comfyui-requirements.txt && \
-    grep -qx \
-        "comfyui_manager==${COMFYUI_MANAGER_VERSION}" \
-        /llm/ComfyUI/manager_requirements.txt && \
     pip install \
         -r /tmp/comfyui-requirements.txt \
-        "comfyui-frontend-package==${COMFYUI_FRONTEND_VERSION}" \
-        "comfyui-workflow-templates==${COMFYUI_WORKFLOW_TEMPLATES_VERSION}" \
-        "comfyui-manager==${COMFYUI_MANAGER_VERSION}" \
+        -r /llm/ComfyUI/manager_requirements.txt \
         "comfy-kitchen==${COMFY_KITCHEN_VERSION}" \
         "comfy-aimdo==${COMFY_AIMDO_VERSION}" && \
     pip check
@@ -255,9 +243,11 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 # ComfyUI integrates Node Manager through the versioned Python package
 # above. Do not also clone the legacy ComfyUI-Manager custom node: loading both
 # creates two manager boundaries and makes missing-node behavior dependent on
-# startup flags rather than the pinned package contract. Kitchen and AIMDO are
-# removed from upstream requirements only so their accepted official versions
-# can be installed explicitly above. The XPU implementations are installed as
+# startup flags rather than the pinned package contract. Frontend, workflow
+# templates, and Manager follow ComfyUI's own requirement files, so a ComfyUI
+# bump does not need duplicate pins here. Kitchen and AIMDO are the only
+# ComfyUI dependencies this image overrides; their accepted official versions
+# are installed explicitly above. The XPU implementations are installed as
 # separately named providers and never overwrite these official packages.
 
 # Pin every default custom node to an exact revision. These stable remote-
@@ -437,10 +427,7 @@ ARG ONEDNN_SOURCE_REPOSITORY
 ARG ONEDNN_SOURCE_COMMIT
 ARG ONEDNN_PATCH_SHA256
 ARG SYCL_TLA_COMMIT
-ARG COMFYUI_VERSION
-ARG COMFYUI_FRONTEND_VERSION
-ARG COMFYUI_WORKFLOW_TEMPLATES_VERSION
-ARG COMFYUI_MANAGER_VERSION
+ARG VERSION
 ARG COMFY_KITCHEN_REPOSITORY
 ARG COMFY_KITCHEN_COMMIT
 ARG COMFY_KITCHEN_VERSION
@@ -487,9 +474,10 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 COPY --from=llm-scaler /llm-scaler/omni/ComfyUI-OmniXPU /llm/ComfyUI/custom_nodes/ComfyUI-OmniXPU
 
 # Preserve the complete installed dependency snapshot used by image
-# validation. This records transitive ComfyUI and custom-node packages in
-# addition to the explicitly versioned frontend/templates/manager boundary.
+# validation. This records transitive ComfyUI and custom-node packages,
+# including the frontend/templates/manager versions ComfyUI declares.
 RUN mkdir -p /llm/manifests && \
+    printf '%s\n' "${VERSION}" > /llm/manifests/comfyui-version.txt && \
     sha256sum /wheels/providers/*.whl \
         > /llm/manifests/xpu-runtime-providers.sha256 && \
     pip freeze --all | LC_ALL=C sort \
@@ -607,9 +595,12 @@ exec python main.py \
     "${cli_args[@]}" "$@"
 ENTRYPOINT_EOF
 
-# com.intel.omni.* keys keep Intel's label names for the pinned revisions so
-# tools written against the upstream image (omni/tools/validate_comfyui_*.py)
-# can read them; com.joryirving.* covers what this fork adds or replaces.
+# com.intel.omni.* keys keep Intel's label names for the pins this image
+# controls so tools written against the upstream image
+# (omni/tools/validate_comfyui_*.py) can read them; com.joryirving.* covers
+# what this fork adds or replaces. ComfyUI-managed packages (frontend,
+# workflow templates, manager) are recorded in comfyui-python-freeze.txt
+# because their versions follow ComfyUI's own requirement files.
 LABEL org.opencontainers.image.version="${IMAGE_TAG}" \
       org.opencontainers.image.base.name="${BASE_IMAGE}" \
       com.intel.omni.image-flavor="comfyui" \
@@ -623,10 +614,7 @@ LABEL org.opencontainers.image.version="${IMAGE_TAG}" \
       com.intel.omni.onednn.patch.sha256="${ONEDNN_PATCH_SHA256}" \
       com.intel.omni.xpu-target="${XPU_TARGET}" \
       com.intel.omni.sycl-tla.revision="${SYCL_TLA_COMMIT}" \
-      com.intel.omni.comfyui.version="${COMFYUI_VERSION}" \
-      com.intel.omni.comfyui.frontend.version="${COMFYUI_FRONTEND_VERSION}" \
-      com.intel.omni.comfyui.workflow-templates.version="${COMFYUI_WORKFLOW_TEMPLATES_VERSION}" \
-      com.intel.omni.comfyui.manager.version="${COMFYUI_MANAGER_VERSION}" \
+      com.intel.omni.comfyui.version="${VERSION}" \
       com.intel.omni.comfy-kitchen.version="${COMFY_KITCHEN_VERSION}" \
       com.intel.omni.comfy-aimdo.version="${COMFY_AIMDO_VERSION}" \
       com.intel.omni.comfy-kitchen-xpu-runtime.repository="${COMFY_KITCHEN_REPOSITORY}" \
