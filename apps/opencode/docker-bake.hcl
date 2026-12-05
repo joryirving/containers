@@ -6,7 +6,7 @@ variable "APP" {
 
 variable "VERSION" {
   // renovate: datasource=npm depName=@opencode/cli
-  default = "2.4.4"
+  default = "2.4.5"
 }
 
 variable "SOURCE" {
