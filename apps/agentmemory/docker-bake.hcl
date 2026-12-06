@@ -6,7 +6,7 @@ variable "APP" {
 
 variable "VERSION" {
   // renovate: datasource=github-releases depName=rohitg00/agentmemory
-  default = "0.9.34"
+  default = "0.9.35"
 }
 
 variable "SOURCE" {
