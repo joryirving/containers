@@ -12,7 +12,7 @@ USER root
 RUN apt-get update && apt-get install -y --no-install-recommends \
         bash build-essential ca-certificates catatonit curl git git-lfs \
         libatomic1 libffi-dev libjpeg-dev libsqlite3-dev libssl-dev \
-        openssh-client pkg-config procps python3 python3-dev python3-pip \
+        minisign openssh-client pkg-config procps python3 python3-dev python3-pip \
         python3-venv python3-yaml ripgrep tzdata unzip xz-utils zlib1g-dev \
     && rm -rf /var/lib/apt/lists/*
 
@@ -33,13 +33,22 @@ RUN case "${TARGETARCH}" in \
         arm64) OPENCODE_TARGET=linux-arm64; MISE_ARCH=linux-arm64 ;; \
         *) exit 1 ;; \
     esac \
+    && OPENCODE_INTEGRITY="$(npm view --registry=https://registry.npmjs.org "@opencode/cli-${OPENCODE_TARGET}@${OPENCODE_VERSION}" dist.integrity)" \
     && curl -fsSL "https://registry.npmjs.org/@opencode/cli-${OPENCODE_TARGET}/-/cli-${OPENCODE_TARGET}-${OPENCODE_VERSION}.tgz" -o /tmp/opencode.tgz \
+    && node -e 'const fs = require("node:fs"); const crypto = require("node:crypto"); const actual = "sha512-" + crypto.createHash("sha512").update(fs.readFileSync("/tmp/opencode.tgz")).digest("base64"); if (actual !== process.argv[1]) { console.error("OpenCode integrity mismatch"); process.exit(1); }' "${OPENCODE_INTEGRITY}" \
     && tar -xzOf /tmp/opencode.tgz package/bin/opencode > /usr/local/bin/opencode \
     && chmod 0755 /usr/local/bin/opencode \
-    && curl -fsSL "https://github.com/jdx/mise/releases/download/${MISE_VERSION}/mise-${MISE_VERSION}-${MISE_ARCH}.tar.xz" -o /tmp/mise.tar.xz \
+    && MISE_BASE="https://github.com/jdx/mise/releases/download/${MISE_VERSION}" \
+    && MISE_ASSET="mise-${MISE_VERSION}-${MISE_ARCH}.tar.xz" \
+    && curl -fsSL "${MISE_BASE}/${MISE_ASSET}" -o /tmp/mise.tar.xz \
+    && curl -fsSL "${MISE_BASE}/SHASUMS256.txt" -o /tmp/mise-checksums \
+    && curl -fsSL "${MISE_BASE}/SHASUMS256.txt.minisig" -o /tmp/mise-checksums.minisig \
+    && minisign -Vm /tmp/mise-checksums -P RWTC3g8W3z4RZK3V3qv7fa1QY4JEWyBtqIHW+85QlJpZc5yG+uNYNBSZ \
+    && MISE_CHECKSUM="$(awk -v asset="${MISE_ASSET}" '$2 == asset || $2 == "./" asset || $2 == "*" asset || $2 == "*./" asset { print $1; n++ } END { if (n != 1) exit 1 }' /tmp/mise-checksums)" \
+    && printf '%s  /tmp/mise.tar.xz\n' "${MISE_CHECKSUM}" | sha256sum --check --strict \
     && tar -xJf /tmp/mise.tar.xz -C /tmp \
     && install /tmp/mise/bin/mise /usr/local/bin/mise \
-    && rm -rf /tmp/opencode.tgz /tmp/mise /tmp/mise.tar.xz
+    && rm -rf /tmp/opencode.tgz /tmp/mise /tmp/mise.tar.xz /tmp/mise-checksums /tmp/mise-checksums.minisig
 
 ENV HOME=/home/node \
     ORCA_USER_DATA_PATH=/home/node/.local/share/orca \
