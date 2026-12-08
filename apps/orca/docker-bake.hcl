@@ -5,8 +5,8 @@ variable "APP" {
 }
 
 variable "VERSION" {
-  // renovate: datasource=github-releases depName=stablyai/orca
-  // Update the two release asset hashes in Dockerfile on each version bump.
+  // Manual update: VERSION and both release asset hashes in Dockerfile must change together.
+  // Do not add a version-only Renovate annotation.
   default = "1.4.299"
 }
 

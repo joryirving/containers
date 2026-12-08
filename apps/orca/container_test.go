@@ -1,6 +1,8 @@
 package main
 
 import (
+	"io"
+	"strings"
 	"testing"
 	"time"
 
@@ -25,9 +27,23 @@ func TestHeadlessServer(t *testing.T) {
 	image := testhelpers.GetTestImage("ghcr.io/joryirving/orca:rolling")
 	container, err := testcontainers.Run(t.Context(), image,
 		testcontainers.WithExposedPorts("6768/tcp"),
-		testcontainers.WithWaitStrategy(wait.ForListeningPort("6768/tcp").WithStartupTimeout(90*time.Second)),
+		testcontainers.WithWaitStrategy(wait.ForAll(
+			wait.ForListeningPort("6768/tcp"),
+			wait.ForLog("Pairing unavailable: disabled_by_operator"),
+		).WithDeadline(90*time.Second)),
 	)
 	testcontainers.CleanupContainer(t, container)
 	require.NoError(t, err)
 	testhelpers.TestExecSucceeds(t, container, "/opt/orca-server/bin/orca-ide", "status", "--json")
+
+	logs, err := container.Logs(t.Context())
+	require.NoError(t, err)
+	defer logs.Close()
+	output, err := io.ReadAll(logs)
+	require.NoError(t, err)
+	// Do not print the raw logs on failure: a regression may expose pairing credentials.
+	require.True(t, strings.Contains(string(output), "public addresses are refused (--refuse-public)."), "forced public-peer refusal missing from startup logs")
+	for _, marker := range []string{"Pairing URL:", "Web client URL:", "Mobile pairing QR:"} {
+		require.False(t, strings.Contains(string(output), marker), "unexpected pairing output: %s", marker)
+	}
 }
