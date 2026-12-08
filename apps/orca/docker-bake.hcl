@@ -11,7 +11,8 @@ variable "VERSION" {
 }
 
 variable "OPENCODE_VERSION" {
-  // renovate: datasource=npm depName=@opencode/cli
+  // Manual update: OPENCODE_VERSION and both release asset hashes in Dockerfile must change together.
+  // Do not add a version-only Renovate annotation.
   default = "2.4.6"
 }
 

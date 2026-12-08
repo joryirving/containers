@@ -28,15 +28,15 @@ RUN case "${TARGETARCH}" in \
     && tar -xzf /tmp/orca.tar.gz -C /opt/orca-server --strip-components=1 \
     && rm /tmp/orca.tar.gz
 
+# Pin OpenCode release digests; update both checksums with OPENCODE_VERSION.
 RUN case "${TARGETARCH}" in \
-        amd64) OPENCODE_TARGET=linux-x64-baseline; MISE_ARCH=linux-x64 ;; \
-        arm64) OPENCODE_TARGET=linux-arm64; MISE_ARCH=linux-arm64 ;; \
+        amd64) OPENCODE_TARGET=linux-x64-baseline; OPENCODE_SHA256=fea03236fe825c9fcdebe879dc227d88031580656769fb38742ccdd7cce90fa9; MISE_ARCH=linux-x64 ;; \
+        arm64) OPENCODE_TARGET=linux-arm64; OPENCODE_SHA256=80cc40d5e38bdd55b70582cb640b94a2f66d336868d3683d1265304119df65b1; MISE_ARCH=linux-arm64 ;; \
         *) exit 1 ;; \
     esac \
-    && OPENCODE_INTEGRITY="$(npm view --registry=https://registry.npmjs.org "@opencode/cli-${OPENCODE_TARGET}@${OPENCODE_VERSION}" dist.integrity)" \
-    && curl -fsSL "https://registry.npmjs.org/@opencode/cli-${OPENCODE_TARGET}/-/cli-${OPENCODE_TARGET}-${OPENCODE_VERSION}.tgz" -o /tmp/opencode.tgz \
-    && node -e 'const fs = require("node:fs"); const crypto = require("node:crypto"); const actual = "sha512-" + crypto.createHash("sha512").update(fs.readFileSync("/tmp/opencode.tgz")).digest("base64"); if (actual !== process.argv[1]) { console.error("OpenCode integrity mismatch"); process.exit(1); }' "${OPENCODE_INTEGRITY}" \
-    && tar -xzOf /tmp/opencode.tgz package/bin/opencode > /usr/local/bin/opencode \
+    && curl -fsSL "https://github.com/anomalyco/opencode/releases/download/v${OPENCODE_VERSION}/opencode-${OPENCODE_TARGET}.tar.gz" -o /tmp/opencode.tar.gz \
+    && printf '%s  /tmp/opencode.tar.gz\n' "${OPENCODE_SHA256}" | sha256sum --check --strict \
+    && tar -xzOf /tmp/opencode.tar.gz opencode > /usr/local/bin/opencode \
     && chmod 0755 /usr/local/bin/opencode \
     && MISE_BASE="https://github.com/jdx/mise/releases/download/${MISE_VERSION}" \
     && MISE_ASSET="mise-${MISE_VERSION}-${MISE_ARCH}.tar.xz" \
@@ -48,7 +48,7 @@ RUN case "${TARGETARCH}" in \
     && printf '%s  /tmp/mise.tar.xz\n' "${MISE_CHECKSUM}" | sha256sum --check --strict \
     && tar -xJf /tmp/mise.tar.xz -C /tmp \
     && install /tmp/mise/bin/mise /usr/local/bin/mise \
-    && rm -rf /tmp/opencode.tgz /tmp/mise /tmp/mise.tar.xz /tmp/mise-checksums /tmp/mise-checksums.minisig
+    && rm -rf /tmp/opencode.tar.gz /tmp/mise /tmp/mise.tar.xz /tmp/mise-checksums /tmp/mise-checksums.minisig
 
 ENV HOME=/home/node \
     ORCA_USER_DATA_PATH=/home/node/.local/share/orca \
@@ -76,4 +76,5 @@ RUN orca-ide --version && opencode --version && kubectl version --client && flux
 EXPOSE 6768
 
 ENTRYPOINT ["/usr/bin/catatonit", "--", "/opt/orca-server/bin/orca-ide"]
+# Pair interactively as UID 1000 using orca-ide pair; never log pairing credentials on startup.
 CMD ["serve", "--bind", "0.0.0.0", "--port", "6768", "--no-pairing", "--refuse-public"]
