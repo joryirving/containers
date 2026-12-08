@@ -1,4 +1,4 @@
-# Toolset for paseo agents working on home-ops. Keep this build context self-contained.
+# Toolset for Orca agents working on home-ops. Keep this build context self-contained.
 [settings]
 system_installs_dir = "/opt/mise/installs"
 system_shims_dir = "/opt/mise/shims"
