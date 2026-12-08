@@ -1,0 +1,55 @@
+target "docker-metadata-action" {}
+
+variable "APP" {
+  default = "orca"
+}
+
+variable "VERSION" {
+  // renovate: datasource=github-releases depName=stablyai/orca
+  // Update the two release asset hashes in Dockerfile on each version bump.
+  default = "1.4.299"
+}
+
+variable "OPENCODE_VERSION" {
+  // renovate: datasource=npm depName=@opencode/cli
+  default = "2.4.6"
+}
+
+variable "MISE_VERSION" {
+  // renovate: datasource=github-releases depName=jdx/mise
+  default = "v2026.12.5"
+}
+
+variable "SOURCE" {
+  default = "https://github.com/stablyai/orca"
+}
+
+group "default" {
+  targets = ["image-local"]
+}
+
+target "image" {
+  inherits = ["docker-metadata-action"]
+  args = {
+    VERSION          = "${VERSION}"
+    OPENCODE_VERSION = "${OPENCODE_VERSION}"
+    MISE_VERSION     = "${MISE_VERSION}"
+  }
+  labels = {
+    "org.opencontainers.image.source" = "${SOURCE}"
+  }
+}
+
+target "image-local" {
+  inherits = ["image"]
+  output   = ["type=docker"]
+  tags     = ["${APP}:${VERSION}"]
+}
+
+target "image-all" {
+  inherits = ["image"]
+  platforms = [
+    "linux/amd64",
+    "linux/arm64"
+  ]
+}
