@@ -4,7 +4,7 @@
 # Upstream's maya.py --setup runs end-to-end in the running image without compiling: build/ and build-vision/
 # carry MAYA-BUILD.json stamps hashed from this tree, the .venv carries pip_install's stamp, the pinned
 # llama.cpp checkout ships in third_party/, and nvcc/g++ exist only to pass setup's step-1 PC checks.
-FROM nvidia/cuda:13.5.0-devel-ubuntu24.04@sha256:d3fa71793540a2b76ab227ee00016e754da2758b7a51b49bc8a72543af5a8bc2 AS build
+FROM nvidia/cuda:13.5.1-devel-ubuntu24.04@sha256:eb219cfc50a7073426a21de46fdd8756394ca71ed115b6a33963536ceb199971 AS build
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates ccache cmake curl git ninja-build python3 unzip \
@@ -53,7 +53,7 @@ RUN cp /build-vision/bin/maya-vision /out/bin/maya-vision \
     && grep -E '^(MAYA_PORTABLE|MAYA_VISION_CUDA|GGML_NATIVE|GGML_AVX[A-Z0-9_]*|GGML_FMA|GGML_F16C|GGML_BMI2|GGML_AMX_[A-Z0-9_]*):' /build-vision/CMakeCache.txt > /out/vision-cpu-flags.txt \
     && sed -n 's/^CMAKE_CUDA_ARCHITECTURES:[A-Z]*=//p' /build-vision/CMakeCache.txt > /out/vision-cuda-architectures.txt
 
-FROM nvidia/cuda:13.5.0-runtime-ubuntu24.04@sha256:ba4d4e8475ced890fb26f9661daf8dae7cce9827613682eb8b8379c5ecd94eba
+FROM nvidia/cuda:13.5.1-runtime-ubuntu24.04@sha256:3cc4d3a61405857af7a8454514808b8b7b54ff5382a0aeab99eeabe1b2512b5e
 ENV DEBIAN_FRONTEND=noninteractive PYTHONUNBUFFERED=1 LANG=C.UTF-8 MAYA_UPDATE_CHECK=0
 # cuda-nvcc-13-5 (the toolkit nvcc maya.py's step-1 PC check looks for at /usr/local/cuda*/bin) and g++ (its
 # C++ compiler check) come from the base image's CUDA apt repo and Ubuntu's, instead of a full devel base: setup
