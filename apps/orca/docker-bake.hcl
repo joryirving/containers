@@ -18,7 +18,7 @@ variable "OPENCODE_VERSION" {
 
 variable "MISE_VERSION" {
   // renovate: datasource=github-releases depName=jdx/mise
-  default = "v2026.12.5"
+  default = "v2026.12.6"
 }
 
 variable "SOURCE" {
