@@ -5,7 +5,7 @@ system_shims_dir = "/opt/mise/shims"
 
 [tools]
 age = "1.4.0"
-flux2 = "2.10.1"
+flux2 = "2.10.2"
 gh = "2.106.1"
 gum = "2.0.2"
 helm = "4.3.3"
