@@ -3,7 +3,7 @@ experimental = true
 unix_default_inline_shell_args = "bash -c -o errexit -o pipefail -o nounset"
 
 [tools]
-gh = "2.106.1"
+gh = "2.107.0"
 go = "1.27.5"
 jq = "1.8.2"
 lefthook = "2.3.2"
