@@ -3,7 +3,7 @@
 ARG VERSION
 ARG III_VERSION
 
-FROM docker.io/iiidev/iii:0.25.1@sha256:5cdf5ea82b95bbc8d929f22315ba293ca6221428c4f57d5afd769c37a92eecb1 AS iii-engine
+FROM docker.io/iiidev/iii:0.28.0@sha256:5c1ec2bfbc4e0a05277addc033743272667dc176287c5cf62bd57fa8af5e261d AS iii-engine
 
 FROM docker.io/library/node:26-slim
 
