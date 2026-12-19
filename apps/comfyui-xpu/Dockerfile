@@ -50,7 +50,7 @@ ARG COMFY_KITCHEN_VERSION=0.2.41
 ARG COMFY_KITCHEN_PROVIDER_VERSION=0.2.41
 ARG COMFY_AIMDO_REPOSITORY=https://github.com/xiangyuT/comfy-aimdo-xpu.git
 # renovate: datasource=git-refs depName=xiangyuT/comfy-aimdo-xpu ref=master
-ARG COMFY_AIMDO_COMMIT=3bc6afbcb92e10a2d4737e79d170190ed787bf89
+ARG COMFY_AIMDO_COMMIT=fb657cb96f67dfa3fa4c507b1525b9de81ca22c4
 # renovate: datasource=pypi depName=comfy-aimdo
 ARG COMFY_AIMDO_VERSION=0.6.0
 ARG COMFY_AIMDO_PROVIDER_VERSION=0.6.0
