@@ -374,7 +374,7 @@ ARG COMFY_AIMDO_PROVIDER_VERSION
 ARG TORCH_VERSION
 ARG XPU_TARGET
 # renovate: datasource=pypi depName=setuptools-scm versioning=pep440
-ARG SETUPTOOLS_SCM_VERSION=10.2.1
+ARG SETUPTOOLS_SCM_VERSION=10.3.4
 
 RUN cd /llm && \
     git clone --filter=blob:none --no-checkout \
