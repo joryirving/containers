@@ -40,7 +40,7 @@ ARG LLM_SCALER_REPOSITORY=https://github.com/intel/llm-scaler.git
 # patches, configs, tools) and the ComfyUI/kitchen/aimdo pins below are read
 # from this revision. Bump only together with a rebuild on the target host.
 # renovate: datasource=git-refs depName=intel/llm-scaler ref=main
-ARG LLM_SCALER_COMMIT=2f032c556f5df4348bd1012e07270889cb65d9ae
+ARG LLM_SCALER_COMMIT=3f107f5a1ef18596d525ae37357db30ede235179
 ARG COMFYUI_REPOSITORY=https://github.com/Comfy-Org/ComfyUI.git
 ARG COMFY_KITCHEN_REPOSITORY=https://github.com/xiangyuT/comfy-kitchen-xpu.git
 # renovate: datasource=git-refs depName=xiangyuT/comfy-kitchen-xpu ref=main
