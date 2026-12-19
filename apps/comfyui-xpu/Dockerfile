@@ -46,7 +46,7 @@ ARG COMFY_KITCHEN_REPOSITORY=https://github.com/xiangyuT/comfy-kitchen-xpu.git
 # renovate: datasource=git-refs depName=xiangyuT/comfy-kitchen-xpu ref=main
 ARG COMFY_KITCHEN_COMMIT=f27f58782c51b6ab314b4cc0f6e65c8a6bafa277
 # renovate: datasource=pypi depName=comfy-kitchen
-ARG COMFY_KITCHEN_VERSION=0.2.41
+ARG COMFY_KITCHEN_VERSION=0.2.44
 ARG COMFY_KITCHEN_PROVIDER_VERSION=0.2.41
 ARG COMFY_AIMDO_REPOSITORY=https://github.com/xiangyuT/comfy-aimdo-xpu.git
 # renovate: datasource=git-refs depName=xiangyuT/comfy-aimdo-xpu ref=master
