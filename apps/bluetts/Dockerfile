@@ -2,7 +2,7 @@
 
 ARG TARGETARCH
 
-FROM docker.io/library/python:3.12-slim@sha256:83a3d520b9b3bb2e3e81f8fec33f263e4f51c64f08673e16aba0830a2d4a5a4b AS build
+FROM docker.io/library/python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 AS build
 
 ENV DEBIAN_FRONTEND=noninteractive \
     UV_LINK_MODE=copy
