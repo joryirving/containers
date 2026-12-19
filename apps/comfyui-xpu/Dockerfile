@@ -64,7 +64,7 @@ ARG COMFY_VHS_COMMIT=775ae691ecbab6a6d09a2c186f95d130cf8a10d3
 # renovate: datasource=git-refs depName=kijai/ComfyUI-KJNodes ref=main
 ARG COMFY_KJNODES_COMMIT=187868f53a7d9df007dbfe85891dab41453f7933
 # renovate: datasource=git-refs depName=Fannovel16/comfyui_controlnet_aux ref=main
-ARG COMFY_CONTROLNET_AUX_COMMIT=e8b689a513c3e6b63edc44066560ca5919c0576e
+ARG COMFY_CONTROLNET_AUX_COMMIT=31f5a0558a8453ba1305d5fc10b4f75ed8f82b7c
 # renovate: datasource=git-refs depName=cubiq/ComfyUI_essentials ref=main
 ARG COMFY_ESSENTIALS_COMMIT=9d9f4bedfc9f0321c19faf71855e228c93bd0dc9
 
