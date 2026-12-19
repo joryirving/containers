@@ -6,7 +6,7 @@ FROM ghcr.io/getpaseo/paseo:${VERSION}@sha256:a2cf4bfc3613555839dba824d095ad8d22
 ARG VERSION
 ARG OPENCODE_VERSION=2.0.32
 # renovate: datasource=github-releases depName=jdx/mise
-ARG MISE_VERSION=v2026.12.11
+ARG MISE_VERSION=v2026.12.12
 ARG TARGETARCH
 
 USER root
