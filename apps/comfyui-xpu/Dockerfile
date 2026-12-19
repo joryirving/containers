@@ -14,11 +14,11 @@
 
 ARG BASE_IMAGE=intel/omix:0.4.1-devel-ubuntu24.04@sha256:6f8c8893cc89ff441e3604a3d785d78bdbe79726550e88d5cf8eab769444389a
 ARG PYTHON_VERSION=3.12
-# renovate: datasource=custom.pytorch-xpu depName=torch versioning=pep440
+# renovate: datasource=pypi depName=torch versioning=pep440
 ARG TORCH_VERSION=2.14.0+xpu
-# renovate: datasource=custom.pytorch-xpu depName=torchvision versioning=pep440
+# renovate: datasource=pypi depName=torchvision versioning=pep440
 ARG TORCHVISION_VERSION=0.29.0+xpu
-# renovate: datasource=custom.pytorch-xpu depName=torchaudio versioning=pep440
+# renovate: datasource=pypi depName=torchaudio versioning=pep440
 ARG TORCHAUDIO_VERSION=2.11.0+xpu
 # renovate: datasource=pypi depName=onednn
 ARG ONEDNN_VERSION=2026.0.0
@@ -47,14 +47,12 @@ ARG COMFY_KITCHEN_REPOSITORY=https://github.com/xiangyuT/comfy-kitchen-xpu.git
 ARG COMFY_KITCHEN_COMMIT=f27f58782c51b6ab314b4cc0f6e65c8a6bafa277
 # renovate: datasource=pypi depName=comfy-kitchen
 ARG COMFY_KITCHEN_VERSION=0.2.41
-# renovate: datasource=pypi depName=comfy-kitchen
 ARG COMFY_KITCHEN_PROVIDER_VERSION=0.2.41
 ARG COMFY_AIMDO_REPOSITORY=https://github.com/xiangyuT/comfy-aimdo-xpu.git
 # renovate: datasource=git-refs depName=xiangyuT/comfy-aimdo-xpu ref=master
 ARG COMFY_AIMDO_COMMIT=3bc6afbcb92e10a2d4737e79d170190ed787bf89
 # renovate: datasource=pypi depName=comfy-aimdo
 ARG COMFY_AIMDO_VERSION=0.6.0
-# renovate: datasource=pypi depName=comfy-aimdo
 ARG COMFY_AIMDO_PROVIDER_VERSION=0.6.0
 ARG COMFY_GGUF_REPOSITORY=https://github.com/xiangyuT/ComfyUI-GGUF-XPU.git
 # renovate: datasource=git-refs depName=xiangyuT/ComfyUI-GGUF-XPU ref=main
@@ -375,6 +373,8 @@ ARG COMFY_AIMDO_COMMIT
 ARG COMFY_AIMDO_PROVIDER_VERSION
 ARG TORCH_VERSION
 ARG XPU_TARGET
+# renovate: datasource=pypi depName=setuptools-scm versioning=pep440
+ARG SETUPTOOLS_SCM_VERSION=10.2.1
 
 RUN cd /llm && \
     git clone --filter=blob:none --no-checkout \
@@ -382,7 +382,7 @@ RUN cd /llm && \
     git -C comfy-aimdo-xpu fetch --depth 1 origin \
         "${COMFY_AIMDO_COMMIT}" && \
     git -C comfy-aimdo-xpu checkout --detach FETCH_HEAD && \
-    pip install setuptools-scm==10.2.1 && \
+    pip install "setuptools-scm==${SETUPTOOLS_SCM_VERSION}" && \
     source /opt/intel/oneapi/setvars.sh --force && \
     cd /llm/comfy-aimdo-xpu && \
     test -f /opt/venv/include/unified-runtime/ur_api.h && \

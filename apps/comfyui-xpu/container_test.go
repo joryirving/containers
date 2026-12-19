@@ -60,6 +60,18 @@ func Test(t *testing.T) {
 		t.Skip("TEST_IMAGE is set by the CI image test workflow")
 	}
 	image := testhelpers.GetTestImage("ghcr.io/joryirving/comfyui-xpu:rolling")
+	dockerfile, err := os.ReadFile("Dockerfile")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pins := make(map[string]string)
+	for _, line := range strings.Split(string(dockerfile), "\n") {
+		if arg, ok := strings.CutPrefix(line, "ARG "); ok {
+			if name, value, ok := strings.Cut(arg, "="); ok {
+				pins[name] = value
+			}
+		}
+	}
 
 	// Rootless per repo standard: the image user is nobody (65534).
 	testhelpers.TestCommandSucceeds(t, image, nil, "/bin/sh", "-c", "test \"$(id -u)\" = 65534 && test \"$(id -g)\" = 65534")
@@ -85,7 +97,15 @@ func Test(t *testing.T) {
 	testhelpers.TestCommandSucceeds(t, image, nil, "/bin/sh", "-c", `test "$(cat /llm/manifests/comfyui-version.txt)" = "$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' /llm/ComfyUI/comfyui_version.py)"`)
 
 	// Every image-pinned distribution, read from metadata only (no torch import).
-	testhelpers.TestCommandSucceeds(t, image, nil, "/opt/venv/bin/python", "-c", "import importlib.metadata as m; v = m.version; assert v('torch') == '2.14.0+xpu'; assert v('torchvision') == '0.29.0+xpu'; assert v('torchaudio') == '2.11.0+xpu'; assert v('comfy-kitchen') == '0.2.41'; assert v('comfy-aimdo') == '0.6.0'; assert v('comfy-kitchen-xpu-runtime') == '0.2.41'; assert v('comfy-aimdo-xpu-runtime') == '0.6.0'; assert v('omni-xpu-kernel')")
+	testhelpers.TestCommandSucceeds(t, image, nil, "/opt/venv/bin/python", "-c", `import importlib.metadata as m
+import sys
+names = ('torch', 'torchvision', 'torchaudio', 'comfy-kitchen', 'comfy-aimdo',
+         'comfy-kitchen-xpu-runtime', 'comfy-aimdo-xpu-runtime')
+for name, version in zip(names, sys.argv[1:], strict=True):
+    assert m.version(name) == version, (name, m.version(name), version)
+assert m.version('omni-xpu-kernel')`, pins["TORCH_VERSION"], pins["TORCHVISION_VERSION"],
+		pins["TORCHAUDIO_VERSION"], pins["COMFY_KITCHEN_VERSION"], pins["COMFY_AIMDO_VERSION"],
+		pins["COMFY_KITCHEN_PROVIDER_VERSION"], pins["COMFY_AIMDO_PROVIDER_VERSION"])
 
 	// ComfyUI-managed distributions must match ComfyUI's own pins, so a
 	// ComfyUI bump does not require editing this test.
@@ -109,7 +129,7 @@ assert m.version("comfyui-manager") == mgr["comfyui_manager"], (m.version("comfy
 	// target/torch pairing it was built against. A wrong XPU_TARGET build ARG
 	// would otherwise ship silently.
 	testhelpers.TestCommandSucceeds(t, image, nil, "/opt/venv/bin/python", "-c", "import importlib.metadata as m; v = m.version('omni-xpu-kernel'); assert 'ptl' in v, v")
-	testhelpers.TestCommandSucceeds(t, image, nil, "/opt/venv/bin/python", "-c", "import importlib.metadata as m, json; d = m.distribution('comfy-kitchen-xpu-runtime'); j = json.load(open(d.locate_file('comfy_kitchen_xpu_runtime/provider.json'))); assert j['runtime']['xpu_targets'] == ['ptl-h'], j['runtime']; assert j['runtime']['torch_version'].startswith('2.14.0'), j['runtime']")
+	testhelpers.TestCommandSucceeds(t, image, nil, "/opt/venv/bin/python", "-c", "import importlib.metadata as m, json, sys; d = m.distribution('comfy-kitchen-xpu-runtime'); j = json.load(open(d.locate_file('comfy_kitchen_xpu_runtime/provider.json'))); assert j['runtime']['xpu_targets'] == ['ptl-h'], j['runtime']; assert j['runtime']['torch_version'].split('+', 1)[0] == sys.argv[1].split('+', 1)[0], j['runtime']", pins["TORCH_VERSION"])
 
 	// The provider wheels must own no canonical comfy_kitchen/comfy_aimdo files
 	// (they are sidecar providers); a canonical overwrite would break upgrades.
@@ -117,7 +137,7 @@ assert m.version("comfyui-manager") == mgr["comfyui_manager"], (m.version("comfy
 
 	// Runtime constraint manifest: the six pinned runtime distributions, with
 	// the Torch identity, gating any later pip install through PIP_CONSTRAINT.
-	testhelpers.TestCommandSucceeds(t, image, nil, "/bin/sh", "-c", "test \"$(wc -l < /llm/manifests/omni-runtime-constraints.txt)\" -eq 6 && grep -qx 'torch==2.14.0+xpu' /llm/manifests/omni-runtime-constraints.txt")
+	testhelpers.TestCommandSucceeds(t, image, nil, "/bin/sh", "-c", `test "$(wc -l < /llm/manifests/omni-runtime-constraints.txt)" -eq 6 && grep -Fqx "torch==$1" /llm/manifests/omni-runtime-constraints.txt`, "sh", pins["TORCH_VERSION"])
 
 	// Dependency snapshot and provider wheel digests (the latter is verifiable
 	// against the wheels the image keeps under /wheels/providers).
