@@ -60,7 +60,7 @@ ARG COMFY_GGUF_COMMIT=39671fe73117ba97de7011e7e06e32599dcda06d
 # Upstream nodes at their current main heads (Intel pins older revisions); the
 # controlnet_aux XPU patch was verified to apply to the revision below.
 # renovate: datasource=git-refs depName=Kosinkadink/ComfyUI-VideoHelperSuite ref=main
-ARG COMFY_VHS_COMMIT=775ae691ecbab6a6d09a2c186f95d130cf8a10d3
+ARG COMFY_VHS_COMMIT=079c7abc852394afeec2f516696b13372e23fb35
 # renovate: datasource=git-refs depName=kijai/ComfyUI-KJNodes ref=main
 ARG COMFY_KJNODES_COMMIT=187868f53a7d9df007dbfe85891dab41453f7933
 # renovate: datasource=git-refs depName=Fannovel16/comfyui_controlnet_aux ref=main
