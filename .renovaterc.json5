@@ -25,8 +25,23 @@
       datasourceTemplate: "{{#if datasource}}{{{datasource}}}{{else}}github-releases{{/if}}",
       versioningTemplate: "{{#if versioning}}{{{versioning}}}{{else}}semver{{/if}}",
     },
+    {
+      customType: "regex",
+      description: "Process git-refs commit-pin Annotations in Dockerfiles",
+      managerFilePatterns: ["/(^|/)Dockerfile$/"],
+      matchStrings: [
+        "datasource=git-refs depName=(?<depName>\\S+) ref=(?<ref>\\S+)\\n.+(:\\s|=)(&\\S+\\s)?(?<currentDigest>\\S+)",
+      ],
+      currentValueTemplate: "{{{ref}}}",
+      packageNameTemplate: "https://github.com/{{{depName}}}",
+      datasourceTemplate: "git-refs",
+    },
   ],
   customDatasources: {
+    "pytorch-xpu": {
+      defaultRegistryUrlTemplate: "https://download.pytorch.org/whl/xpu/{{packageName}}",
+      format: "html",
+    },
     qbittorrent: {
       defaultRegistryUrlTemplate: "https://github.com/userdocs/qbittorrent-nox-static/releases/latest/download/dependency-version.json",
       format: "json",
@@ -148,14 +163,52 @@
       description: ["Group OpenCode CLI updates across images"],
       matchDatasources: ["npm"],
       matchPackageNames: ["@opencode/cli"],
-      matchFileNames: [
-        "apps/opencode/docker-bake.hcl",
-        "apps/paseo/docker-bake.hcl",
-      ],
+      matchFileNames: ["apps/opencode/docker-bake.hcl", "apps/paseo/docker-bake.hcl"],
       groupName: "OpenCode CLI",
       groupSlug: "opencode-cli",
       additionalBranchPrefix: "",
       semanticCommitScope: "opencode-cli",
+    },
+    {
+      description: [
+        "Require review for git commit-pin bumps",
+        "Commit pins gate verified patches, AOT kernel artifacts, and the rebuild-on-target-host step; unlike digest-only image refreshes they carry code changes.",
+      ],
+      matchDatasources: ["git-refs"],
+      matchFileNames: ["**/Dockerfile"],
+      automerge: false,
+      ignoreTests: false,
+    },
+    {
+      description: "Extract PyTorch XPU wheel versions",
+      matchDatasources: ["custom.pytorch-xpu"],
+      matchFileNames: ["apps/comfyui-xpu/Dockerfile"],
+      extractVersion: "/-(?<version>\\d+\\.\\d+\\.\\d+\\+xpu)-cp\\d+-cp\\d+-manylinux[^/# ]*x86_64\\.whl/",
+    },
+    {
+      description: "Group PyTorch XPU stack updates",
+      matchDatasources: ["custom.pytorch-xpu"],
+      matchFileNames: ["apps/comfyui-xpu/Dockerfile"],
+      groupName: "PyTorch XPU stack",
+      groupSlug: "pytorch-xpu",
+    },
+    {
+      description: "Group comfy-kitchen release and XPU source revisions",
+      matchPackageNames: ["comfy-kitchen", "xiangyuT/comfy-kitchen-xpu"],
+      groupName: "comfy-kitchen",
+      groupSlug: "comfy-kitchen",
+    },
+    {
+      description: "Group comfy-aimdo release and XPU source revisions",
+      matchPackageNames: ["comfy-aimdo", "xiangyuT/comfy-aimdo-xpu"],
+      groupName: "comfy-aimdo",
+      groupSlug: "comfy-aimdo",
+    },
+    {
+      description: "Group omni native source revisions",
+      matchPackageNames: ["intel/llm-scaler", "intel/sycl-tla"],
+      groupName: "omni native sources",
+      groupSlug: "omni-native-sources",
     },
   ],
 }
