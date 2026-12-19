@@ -6,7 +6,7 @@ variable "APP" {
 
 variable "VERSION" {
   // renovate: datasource=docker depName=ghcr.io/getpaseo/paseo
-  default = "0.21.6"
+  default = "0.22.0"
 }
 
 variable "OPENCODE_VERSION" {
