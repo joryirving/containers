@@ -21,7 +21,7 @@ ARG TORCHVISION_VERSION=0.29.0+xpu
 # renovate: datasource=pypi depName=torchaudio versioning=pep440
 ARG TORCHAUDIO_VERSION=2.11.0+xpu
 # renovate: datasource=pypi depName=onednn
-ARG ONEDNN_VERSION=2026.0.0
+ARG ONEDNN_VERSION=2026.1.2
 ARG ONEDNN_SOURCE_REPOSITORY=https://github.com/uxlfoundation/oneDNN.git
 ARG ONEDNN_SOURCE_COMMIT=03c022d3ffdcee958cfacbe720048e725fdf644c
 ARG ONEDNN_PATCH_SHA256=0a7afff4134f115b4bc53f46301ca3d62b1c11dc02e32c64635c469769fcdaeb
