@@ -14,9 +14,13 @@
 
 ARG BASE_IMAGE=intel/omix:0.4.1-devel-ubuntu24.04@sha256:6f8c8893cc89ff441e3604a3d785d78bdbe79726550e88d5cf8eab769444389a
 ARG PYTHON_VERSION=3.12
+# renovate: datasource=pypi depName=torch versioning=pep440
 ARG TORCH_VERSION=2.14.0+xpu
+# renovate: datasource=pypi depName=torchvision versioning=pep440
 ARG TORCHVISION_VERSION=0.29.0+xpu
+# renovate: datasource=pypi depName=torchaudio versioning=pep440
 ARG TORCHAUDIO_VERSION=2.11.0+xpu
+# renovate: datasource=pypi depName=onednn
 ARG ONEDNN_VERSION=2026.0.0
 ARG ONEDNN_SOURCE_REPOSITORY=https://github.com/uxlfoundation/oneDNN.git
 ARG ONEDNN_SOURCE_COMMIT=03c022d3ffdcee958cfacbe720048e725fdf644c
@@ -29,28 +33,39 @@ ARG VERSION
 ARG IMAGE_TAG=${VERSION}
 
 ARG SYCL_TLA_REPOSITORY=https://github.com/intel/sycl-tla.git
+# renovate: datasource=git-refs depName=intel/sycl-tla ref=main
 ARG SYCL_TLA_COMMIT=2fc09973bfdf15755090fcb0e3b6ad236408a992
 ARG LLM_SCALER_REPOSITORY=https://github.com/intel/llm-scaler.git
 # Intel's maintained recipe source; the omni/ tree (kernel, adapter node,
 # patches, configs, tools) and the ComfyUI/kitchen/aimdo pins below are read
 # from this revision. Bump only together with a rebuild on the target host.
+# renovate: datasource=git-refs depName=intel/llm-scaler ref=main
 ARG LLM_SCALER_COMMIT=2f032c556f5df4348bd1012e07270889cb65d9ae
 ARG COMFYUI_REPOSITORY=https://github.com/Comfy-Org/ComfyUI.git
 ARG COMFY_KITCHEN_REPOSITORY=https://github.com/xiangyuT/comfy-kitchen-xpu.git
+# renovate: datasource=git-refs depName=xiangyuT/comfy-kitchen-xpu ref=main
 ARG COMFY_KITCHEN_COMMIT=f27f58782c51b6ab314b4cc0f6e65c8a6bafa277
+# renovate: datasource=pypi depName=comfy-kitchen
 ARG COMFY_KITCHEN_VERSION=0.2.41
 ARG COMFY_KITCHEN_PROVIDER_VERSION=0.2.41
 ARG COMFY_AIMDO_REPOSITORY=https://github.com/xiangyuT/comfy-aimdo-xpu.git
+# renovate: datasource=git-refs depName=xiangyuT/comfy-aimdo-xpu ref=master
 ARG COMFY_AIMDO_COMMIT=3bc6afbcb92e10a2d4737e79d170190ed787bf89
+# renovate: datasource=pypi depName=comfy-aimdo
 ARG COMFY_AIMDO_VERSION=0.6.0
 ARG COMFY_AIMDO_PROVIDER_VERSION=0.6.0
 ARG COMFY_GGUF_REPOSITORY=https://github.com/xiangyuT/ComfyUI-GGUF-XPU.git
+# renovate: datasource=git-refs depName=xiangyuT/ComfyUI-GGUF-XPU ref=main
 ARG COMFY_GGUF_COMMIT=39671fe73117ba97de7011e7e06e32599dcda06d
 # Upstream nodes at their current main heads (Intel pins older revisions); the
 # controlnet_aux XPU patch was verified to apply to the revision below.
+# renovate: datasource=git-refs depName=Kosinkadink/ComfyUI-VideoHelperSuite ref=main
 ARG COMFY_VHS_COMMIT=775ae691ecbab6a6d09a2c186f95d130cf8a10d3
+# renovate: datasource=git-refs depName=kijai/ComfyUI-KJNodes ref=main
 ARG COMFY_KJNODES_COMMIT=187868f53a7d9df007dbfe85891dab41453f7933
+# renovate: datasource=git-refs depName=Fannovel16/comfyui_controlnet_aux ref=main
 ARG COMFY_CONTROLNET_AUX_COMMIT=e8b689a513c3e6b63edc44066560ca5919c0576e
+# renovate: datasource=git-refs depName=cubiq/ComfyUI_essentials ref=main
 ARG COMFY_ESSENTIALS_COMMIT=9d9f4bedfc9f0321c19faf71855e228c93bd0dc9
 
 # ======== Stable OS/toolchain base ========
@@ -358,6 +373,8 @@ ARG COMFY_AIMDO_COMMIT
 ARG COMFY_AIMDO_PROVIDER_VERSION
 ARG TORCH_VERSION
 ARG XPU_TARGET
+# renovate: datasource=pypi depName=setuptools-scm versioning=pep440
+ARG SETUPTOOLS_SCM_VERSION=10.2.1
 
 RUN cd /llm && \
     git clone --filter=blob:none --no-checkout \
@@ -365,7 +382,7 @@ RUN cd /llm && \
     git -C comfy-aimdo-xpu fetch --depth 1 origin \
         "${COMFY_AIMDO_COMMIT}" && \
     git -C comfy-aimdo-xpu checkout --detach FETCH_HEAD && \
-    pip install setuptools-scm==10.2.1 && \
+    pip install "setuptools-scm==${SETUPTOOLS_SCM_VERSION}" && \
     source /opt/intel/oneapi/setvars.sh --force && \
     cd /llm/comfy-aimdo-xpu && \
     test -f /opt/venv/include/unified-runtime/ur_api.h && \

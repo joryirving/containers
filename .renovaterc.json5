@@ -25,6 +25,17 @@
       datasourceTemplate: "{{#if datasource}}{{{datasource}}}{{else}}github-releases{{/if}}",
       versioningTemplate: "{{#if versioning}}{{{versioning}}}{{else}}semver{{/if}}",
     },
+    {
+      customType: "regex",
+      description: "Track annotated source commits for comfyui-xpu",
+      managerFilePatterns: ["apps/comfyui-xpu/Dockerfile"],
+      matchStrings: [
+        "# renovate: datasource=git-refs depName=(?<depName>\\S+) ref=(?<ref>\\S+)\\nARG \\w+=(?<currentDigest>[a-f0-9]{40})\\b",
+      ],
+      currentValueTemplate: "{{{ref}}}",
+      packageNameTemplate: "https://github.com/{{{depName}}}",
+      datasourceTemplate: "git-refs",
+    },
   ],
   customDatasources: {
     qbittorrent: {
@@ -74,6 +85,7 @@
     {
       description: ["Auto-merge Digest Updates"],
       commitMessageExtra: "to {{newDigestShort}}",
+      matchDatasources: ["docker"],
       matchFileNames: ["**/Dockerfile"],
       matchUpdateTypes: ["digest"],
       automerge: true,
@@ -148,14 +160,23 @@
       description: ["Group OpenCode CLI updates across images"],
       matchDatasources: ["npm"],
       matchPackageNames: ["@opencode/cli"],
-      matchFileNames: [
-        "apps/opencode/docker-bake.hcl",
-        "apps/paseo/docker-bake.hcl",
-      ],
+      matchFileNames: ["apps/opencode/docker-bake.hcl", "apps/paseo/docker-bake.hcl"],
       groupName: "OpenCode CLI",
       groupSlug: "opencode-cli",
       additionalBranchPrefix: "",
       semanticCommitScope: "opencode-cli",
+    },
+    {
+      description: "Group PyTorch XPU stack updates",
+      matchDatasources: ["pypi"],
+      matchFileNames: ["apps/comfyui-xpu/Dockerfile"],
+      matchPackageNames: ["torch", "torchvision", "torchaudio"],
+      registryUrls: ["https://download.pytorch.org/whl/xpu/"],
+      allowedVersions: "/\\+xpu$/",
+      groupName: "PyTorch XPU stack",
+      separateMinorPatch: false,
+      // PyPI lookup does not check Linux wheel availability or resolve this trio together.
+      dependencyDashboardApproval: true,
     },
   ],
 }
