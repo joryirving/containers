@@ -34,7 +34,7 @@ ARG IMAGE_TAG=${VERSION}
 
 ARG SYCL_TLA_REPOSITORY=https://github.com/intel/sycl-tla.git
 # renovate: datasource=git-refs depName=intel/sycl-tla ref=main
-ARG SYCL_TLA_COMMIT=2fc09973bfdf15755090fcb0e3b6ad236408a992
+ARG SYCL_TLA_COMMIT=8da17e5b6604e9a1d6e671dd2d2ac7bf1dd4950b
 ARG LLM_SCALER_REPOSITORY=https://github.com/intel/llm-scaler.git
 # Intel's maintained recipe source; the omni/ tree (kernel, adapter node,
 # patches, configs, tools) and the ComfyUI/kitchen/aimdo pins below are read
