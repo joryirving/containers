@@ -52,7 +52,7 @@ ARG COMFY_AIMDO_REPOSITORY=https://github.com/xiangyuT/comfy-aimdo-xpu.git
 # renovate: datasource=git-refs depName=xiangyuT/comfy-aimdo-xpu ref=master
 ARG COMFY_AIMDO_COMMIT=3bc6afbcb92e10a2d4737e79d170190ed787bf89
 # renovate: datasource=pypi depName=comfy-aimdo
-ARG COMFY_AIMDO_VERSION=0.6.0
+ARG COMFY_AIMDO_VERSION=0.6.2
 ARG COMFY_AIMDO_PROVIDER_VERSION=0.6.0
 ARG COMFY_GGUF_REPOSITORY=https://github.com/xiangyuT/ComfyUI-GGUF-XPU.git
 # renovate: datasource=git-refs depName=xiangyuT/ComfyUI-GGUF-XPU ref=main
