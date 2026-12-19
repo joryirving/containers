@@ -167,16 +167,28 @@
       semanticCommitScope: "opencode-cli",
     },
     {
-      description: "Group PyTorch XPU stack updates",
+      description: "PyTorch XPU wheel index and version filter",
       matchDatasources: ["pypi"],
       matchFileNames: ["apps/comfyui-xpu/Dockerfile"],
       matchPackageNames: ["torch", "torchvision", "torchaudio"],
       registryUrls: ["https://download.pytorch.org/whl/xpu/"],
       allowedVersions: "/\\+xpu$/",
-      groupName: "PyTorch XPU stack",
       separateMinorPatch: false,
       // PyPI lookup does not check Linux wheel availability or resolve this trio together.
       dependencyDashboardApproval: true,
+    },
+    {
+      description: [
+        "Group comfyui-xpu stack updates into one PR",
+        "These pins are validated as a unit: version bumps must land with the source revisions they are built against, and separate PRs each fail the build.",
+      ],
+      matchDatasources: ["pypi", "git-refs"],
+      matchFileNames: ["apps/comfyui-xpu/Dockerfile"],
+      // onednn's version pin is coupled to a source commit and patch sha Renovate cannot see; bump those by hand.
+      matchPackageNames: ["!onednn"],
+      groupName: "comfyui-xpu stack",
+      groupSlug: "comfyui-xpu-stack",
+      additionalBranchPrefix: "",
     },
   ],
 }
