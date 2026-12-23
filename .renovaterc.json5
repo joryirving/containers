@@ -27,10 +27,10 @@
     },
     {
       customType: "regex",
-      description: "Track annotated source commits for comfyui-xpu",
-      managerFilePatterns: ["apps/comfyui-xpu/Dockerfile"],
+      description: "Track independent ComfyUI custom nodes",
+      managerFilePatterns: ["apps/comfyui-xpu/scripts/nodes.env"],
       matchStrings: [
-        "# renovate: datasource=git-refs depName=(?<depName>\\S+) ref=(?<ref>\\S+)\\nARG \\w+=(?<currentDigest>[a-f0-9]{40})\\b",
+        "# renovate: datasource=git-refs depName=(?<depName>\\S+) ref=(?<ref>\\S+)\\n\\w+=(?<currentDigest>[a-f0-9]{40})\\b",
       ],
       currentValueTemplate: "{{{ref}}}",
       packageNameTemplate: "https://github.com/{{{depName}}}",
@@ -167,28 +167,20 @@
       semanticCommitScope: "opencode-cli",
     },
     {
-      description: "PyTorch XPU wheel index and version filter",
-      matchDatasources: ["pypi"],
+      description: "Update OMIX only with the ComfyUI XPU stack",
+      matchDatasources: ["docker"],
       matchFileNames: ["apps/comfyui-xpu/Dockerfile"],
-      matchPackageNames: ["torch", "torchvision", "torchaudio"],
-      registryUrls: ["https://download.pytorch.org/whl/xpu/"],
-      allowedVersions: "/\\+xpu$/",
-      separateMinorPatch: false,
-      // PyPI lookup does not check Linux wheel availability or resolve this trio together.
-      dependencyDashboardApproval: true,
+      matchPackageNames: ["intel/omix"],
+      enabled: false,
     },
     {
-      description: [
-        "Group comfyui-xpu stack updates into one PR",
-        "These pins are validated as a unit: version bumps must land with the source revisions they are built against, and separate PRs each fail the build.",
-      ],
-      matchDatasources: ["pypi", "git-refs"],
-      matchFileNames: ["apps/comfyui-xpu/Dockerfile"],
-      // onednn's version pin is coupled to a source commit and patch sha Renovate cannot see; bump those by hand.
-      matchPackageNames: ["!onednn"],
-      groupName: "comfyui-xpu stack",
-      groupSlug: "comfyui-xpu-stack",
-      additionalBranchPrefix: "",
+      description: "Build independent ComfyUI custom node updates",
+      matchDatasources: ["git-refs"],
+      matchFileNames: ["apps/comfyui-xpu/scripts/nodes.env"],
+      addLabels: ["app/comfyui-xpu"],
+      additionalBranchPrefix: "comfyui-xpu-",
+      semanticCommitScope: "comfyui-xpu",
+      semanticCommitType: "release",
     },
   ],
 }
