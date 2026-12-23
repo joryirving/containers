@@ -79,7 +79,7 @@ jobs:
       - name: Generate bot token
         if: github.event_name != 'issue_comment' || steps.prctx.outputs.eligible == 'true'
         id: app-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ secrets.SAFFRON_APP_ID }}
           private-key: ${{ secrets.SAFFRON_APP_PRIVATE_KEY }}
@@ -89,7 +89,7 @@ jobs:
       - name: Review PR
         if: github.event_name == 'pull_request' || (github.event_name == 'issue_comment' && steps.prctx.outputs.eligible == 'true')
         id: review
-        uses: misospace/pr-reviewer-action@7a1a4d8e61f3c18687696919d55b6369794a6f1f # v3.11.2
+        uses: misospace/pr-reviewer-action@c9f4c6b32eed0f27508265eb4533bf3484bec2b0 # v4.0.1
         env:
           PR_REVIEWER_GATE_HEAD_SHA: ${{ steps.prctx.outputs.head_sha }}
         with:
@@ -105,23 +105,15 @@ jobs:
           ai-model: ${{ vars.PRIMARY_MODEL }}
           ai-reasoning-effort: ${{ vars.REASONING_EFFORT }}
           ai-response-format: json_object
-          ai-smart-api-format: ${{ vars.SMART_FORMAT }}
-          ai-smart-api-key: ${{ secrets.LITELLM_API_KEY }}
-          ai-smart-base-url: ${{ vars.LITELLM_URL }}
-          ai-smart-model: ${{ vars.SMART_MODEL }}
-          ai-specialist-anthropic-effort-support: "true"
           allow-approve: "true"
           allowed-source-hosts: "*"
           ci-timeout-sec: "1200"
-          claim-falsification: "true"
           fallback-model-context-tokens: ${{ vars.FALLBACK_CONTEXT_TOKENS }}
           github-token: ${{ steps.app-token.outputs.token }}
           pr-number: ${{ github.event.pull_request.number || github.event.issue.number }}
           primary-model-context-tokens: ${{ vars.PRIMARY_CONTEXT_TOKENS }}
           publish-mode: review_verdict
           repository-skills: "true"
-          review-routing-mode: auto
           review-verbosity: concise
-          smart-model-context-tokens: ${{ vars.SMART_CONTEXT_TOKENS }}
           standards-file-candidates: "AGENTS.md,.agents/*"
           tool-allowed-gh-api-repos: "*"

@@ -2,7 +2,7 @@
 
 ARG TARGETARCH
 
-FROM docker.io/library/python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS build
+FROM docker.io/library/python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 AS build
 
 ENV DEBIAN_FRONTEND=noninteractive \
     UV_LINK_MODE=copy
@@ -13,7 +13,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Pin uv for reproducible builds (bump manually; renovate does not track this pin)
-COPY --from=ghcr.io/astral-sh/uv:0.13.16@sha256:492bbd8e3e2c99944a4c1d7b27710e89394d969552b744997797029223094c09 /uv /usr/local/bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f /uv /usr/local/bin/uv
 
 # Keep downloaded source and dependencies separate from the Vulkan runtime.
 FROM build AS app-build
@@ -111,7 +111,7 @@ FROM scratch AS intel-opencl-arm64
 COPY intel-opencl-arm64/ /
 FROM intel-opencl-${TARGETARCH} AS intel-opencl
 
-FROM ghcr.io/ggml-org/llama.cpp:server-vulkan@sha256:91c21710911528d1996ba220be936a54cd3713f7b188f47a754e506396489b23 AS runtime-base
+FROM ghcr.io/ggml-org/llama.cpp:server-vulkan@sha256:e8f0879397e12dc1e8d8c7d96cdff76fcbbe2b6ceb440572ed6d7450cfadba1d AS runtime-base
 
 COPY --from=runtime-build /usr/local/bin/python3.12 /usr/local/bin/python3.12
 COPY --from=runtime-build /usr/local/lib/libpython3.12.so* /usr/local/lib/

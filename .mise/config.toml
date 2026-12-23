@@ -3,11 +3,11 @@ experimental = true
 unix_default_inline_shell_args = "bash -c -o errexit -o pipefail -o nounset"
 
 [tools]
-gh = "2.107.0"
+gh = "2.108.0"
 go = "1.27.5"
 jq = "1.8.2"
 lefthook = "2.3.3"
-node = "26.15.0"
+node = "26.15.1"
 oxfmt = "0.75.0"
 shellcheck = "0.12.0"
 yq = "4.55.1"

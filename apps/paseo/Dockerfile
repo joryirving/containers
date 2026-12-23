@@ -1,12 +1,12 @@
 # syntax=docker/dockerfile:1
-ARG VERSION=0.21.5
+ARG VERSION=0.22.3
 
-FROM ghcr.io/getpaseo/paseo:${VERSION}@sha256:e17a6b94e79b79d04df5af59ca39b0daaad4915ee74c199385098a066180fe01
+FROM ghcr.io/getpaseo/paseo:${VERSION}@sha256:d84ac3ec2b2921bba59cc0ac73e868f937d9b8a7cd4e34ec8c953662740bc327
 
 ARG VERSION
 ARG OPENCODE_VERSION=2.0.32
 # renovate: datasource=github-releases depName=jdx/mise
-ARG MISE_VERSION=v2026.12.10
+ARG MISE_VERSION=v2026.12.15
 ARG TARGETARCH
 
 USER root

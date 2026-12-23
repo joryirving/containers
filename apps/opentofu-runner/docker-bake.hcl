@@ -6,7 +6,7 @@ variable "APP" {
 
 variable "VERSION" {
   // renovate: datasource=github-releases depName=opentofu/opentofu
-  default = "1.13.11"
+  default = "1.13.13"
 }
 
 variable "SOURCE" {

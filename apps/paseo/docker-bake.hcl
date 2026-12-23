@@ -6,17 +6,17 @@ variable "APP" {
 
 variable "VERSION" {
   // renovate: datasource=docker depName=ghcr.io/getpaseo/paseo
-  default = "0.21.5"
+  default = "0.22.3"
 }
 
 variable "OPENCODE_VERSION" {
   // renovate: datasource=npm depName=@opencode/cli
-  default = "2.5.1"
+  default = "2.6.7"
 }
 
 variable "MISE_VERSION" {
   // renovate: datasource=github-releases depName=jdx/mise
-  default = "v2026.12.10"
+  default = "v2026.12.15"
 }
 
 variable "SOURCE" {
