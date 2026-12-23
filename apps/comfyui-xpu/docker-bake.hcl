@@ -13,12 +13,6 @@ variable "SOURCE" {
   default = "https://github.com/Comfy-Org/ComfyUI"
 }
 
-variable "XPU_TARGET" {
-  // ptl-h: Intel Panther Lake Xe3 iGPU. Changing this requires rebuilding the
-  // omni_xpu_kernel wheel; the artifact is AOT-locked to one target.
-  default = "ptl-h"
-}
-
 group "default" {
   targets = ["image-local"]
 }
@@ -26,9 +20,9 @@ group "default" {
 target "image" {
   inherits = ["docker-metadata-action"]
   args = {
-    XPU_TARGET = "${XPU_TARGET}"
     VERSION = "${VERSION}"
   }
+  platforms = ["linux/amd64"]
   labels = {
     "org.opencontainers.image.source" = "${SOURCE}"
   }
@@ -42,5 +36,4 @@ target "image-local" {
 
 target "image-all" {
   inherits = ["image"]
-  platforms = ["linux/amd64"]
 }
