@@ -17,11 +17,11 @@ import (
 // intel/llm-scaler's own build (it runs `python -c "import torch"` in a
 // device-less build stage).
 func TestMemoryFlagSelection(t *testing.T) {
-	dockerfile, err := os.ReadFile("Dockerfile")
+	entrypoint, err := os.ReadFile("scripts/start-comfyui.sh")
 	if err != nil {
 		t.Fatal(err)
 	}
-	script := string(dockerfile)
+	script := string(entrypoint)
 	start := strings.Index(script, "memory_flags=()")
 	if start < 0 {
 		t.Fatal("memory flag block not found")
@@ -60,16 +60,17 @@ func Test(t *testing.T) {
 		t.Skip("TEST_IMAGE is set by the CI image test workflow")
 	}
 	image := testhelpers.GetTestImage("ghcr.io/joryirving/comfyui-xpu:rolling")
-	dockerfile, err := os.ReadFile("Dockerfile")
+	stack, err := os.ReadFile("scripts/xpu-stack.env")
 	if err != nil {
 		t.Fatal(err)
 	}
 	pins := make(map[string]string)
-	for _, line := range strings.Split(string(dockerfile), "\n") {
-		if arg, ok := strings.CutPrefix(line, "ARG "); ok {
-			if name, value, ok := strings.Cut(arg, "="); ok {
-				pins[name] = value
-			}
+	for _, line := range strings.Split(string(stack), "\n") {
+		if strings.HasPrefix(line, "#") {
+			continue
+		}
+		if name, value, ok := strings.Cut(line, "="); ok {
+			pins[name] = value
 		}
 	}
 
@@ -99,13 +100,13 @@ func Test(t *testing.T) {
 	// Every image-pinned distribution, read from metadata only (no torch import).
 	testhelpers.TestCommandSucceeds(t, image, nil, "/opt/venv/bin/python", "-c", `import importlib.metadata as m
 import sys
-names = ('torch', 'torchvision', 'torchaudio', 'comfy-kitchen', 'comfy-aimdo',
+names = ('torch', 'torchvision', 'torchaudio', 'onednn', 'onednn-devel', 'comfy-kitchen', 'comfy-aimdo',
          'comfy-kitchen-xpu-runtime', 'comfy-aimdo-xpu-runtime')
 for name, version in zip(names, sys.argv[1:], strict=True):
     assert m.version(name) == version, (name, m.version(name), version)
 assert m.version('omni-xpu-kernel')`, pins["TORCH_VERSION"], pins["TORCHVISION_VERSION"],
-		pins["TORCHAUDIO_VERSION"], pins["COMFY_KITCHEN_VERSION"], pins["COMFY_AIMDO_VERSION"],
-		pins["COMFY_KITCHEN_PROVIDER_VERSION"], pins["COMFY_AIMDO_PROVIDER_VERSION"])
+		pins["TORCHAUDIO_VERSION"], pins["ONEDNN_VERSION"], pins["ONEDNN_VERSION"],
+		pins["COMFY_KITCHEN_VERSION"], pins["COMFY_AIMDO_VERSION"], pins["COMFY_KITCHEN_VERSION"], pins["COMFY_AIMDO_VERSION"])
 
 	// ComfyUI-managed distributions must match ComfyUI's own pins, so a
 	// ComfyUI bump does not require editing this test.
@@ -124,36 +125,61 @@ for name in ("comfyui-frontend-package", "comfyui-workflow-templates"):
     assert m.version(name) == req[name], (name, m.version(name), req[name])
 assert m.version("comfyui-manager") == mgr["comfyui_manager"], (m.version("comfyui-manager"), mgr["comfyui_manager"])`)
 
-	// The ptl-h AOT lock must survive packaging: the kernel wheel version
-	// carries the target, and the kitchen provider wheel records the runtime
-	// target/torch pairing it was built against. A wrong XPU_TARGET build ARG
-	// would otherwise ship silently.
+	// Both providers must match the installed Torch build and device target.
 	testhelpers.TestCommandSucceeds(t, image, nil, "/opt/venv/bin/python", "-c", "import importlib.metadata as m; v = m.version('omni-xpu-kernel'); assert 'ptl' in v, v")
-	testhelpers.TestCommandSucceeds(t, image, nil, "/opt/venv/bin/python", "-c", "import importlib.metadata as m, json, sys; d = m.distribution('comfy-kitchen-xpu-runtime'); j = json.load(open(d.locate_file('comfy_kitchen_xpu_runtime/provider.json'))); assert j['runtime']['xpu_targets'] == ['ptl-h'], j['runtime']; assert j['runtime']['torch_version'].split('+', 1)[0] == sys.argv[1].split('+', 1)[0], j['runtime']", pins["TORCH_VERSION"])
+	testhelpers.TestCommandSucceeds(t, image, nil, "/opt/venv/bin/python", "-c", `import importlib.metadata as m
+import json
+import sys
+for name, revision in zip(('comfy-kitchen', 'comfy-aimdo'), sys.argv[2:], strict=True):
+    provider = f'{name}-xpu-runtime'
+    dist = m.distribution(provider)
+    manifest = json.loads(dist.locate_file(provider.replace('-', '_') + '/provider.json').read_text())
+    assert manifest['runtime']['xpu_targets'] == [sys.argv[1]], manifest
+    assert manifest['runtime']['torch_version'] == m.version('torch'), manifest
+    assert manifest['source']['revision'] == revision, manifest
+    assert m.version(name) in manifest['canonical_distribution']['compatible_versions'], manifest
+    assert dist.files and not any(p.parts[0] in ('comfy_kitchen', 'comfy_aimdo') for p in dist.files)`,
+		pins["XPU_TARGET"], pins["COMFY_KITCHEN_COMMIT"], pins["COMFY_AIMDO_COMMIT"])
 
-	// The provider wheels must own no canonical comfy_kitchen/comfy_aimdo files
-	// (they are sidecar providers); a canonical overwrite would break upgrades.
-	testhelpers.TestCommandSucceeds(t, image, nil, "/opt/venv/bin/python", "-c", "import importlib.metadata as m; files = [str(f) for f in (m.files('comfy-kitchen-xpu-runtime') or [])]; assert files, 'no recorded files'; assert not [f for f in files if f.split('/')[0] in ('comfy_kitchen', 'comfy_aimdo')], [f for f in files if f.split('/')[0] in ('comfy_kitchen', 'comfy_aimdo')]")
+	// App installation and later pip commands must preserve the native stack.
+	testhelpers.TestCommandSucceeds(t, image, nil, "/opt/venv/bin/python", "-c", `import importlib.metadata as m
+import os
+from pathlib import Path
+import re
+def constraints(path):
+    return dict(line.split('==', 1) for line in Path(path).read_text().splitlines())
+runtime = constraints(os.environ['PIP_CONSTRAINT'])
+native = constraints('/llm/manifests/xpu-python-constraints.txt')
+for name, version in native.items():
+    assert runtime.get(name) == version, (name, version)
+normalized = {re.sub(r'[-_.]+', '-', name).lower() for name in runtime}
+assert {'torch', 'torchvision', 'torchaudio', 'onednn', 'onednn-devel', 'intel-sycl-rt',
+        'intel-opencl-rt', 'dpcpp-cpp-rt', 'umf', 'omni-xpu-kernel', 'comfy-kitchen', 'comfy-aimdo',
+        'comfy-kitchen-xpu-runtime', 'comfy-aimdo-xpu-runtime'} <= normalized, normalized
+for name, version in runtime.items():
+    assert m.version(name) == version, (name, version, m.version(name))`)
+	testhelpers.TestCommandSucceeds(t, image, nil, "/opt/venv/bin/python", "-m", "pip", "check")
+	testhelpers.TestCommandSucceeds(t, image, nil, "/opt/venv/bin/python", "-c", "import torch, torchvision, torchaudio; assert torch.version.xpu")
 
-	// Runtime constraint manifest: the six pinned runtime distributions, with
-	// the Torch identity, gating any later pip install through PIP_CONSTRAINT.
-	testhelpers.TestCommandSucceeds(t, image, nil, "/bin/sh", "-c", `test "$(wc -l < /llm/manifests/omni-runtime-constraints.txt)" -eq 6 && grep -Fqx "torch==$1" /llm/manifests/omni-runtime-constraints.txt`, "sh", pins["TORCH_VERSION"])
+	testhelpers.TestCommandSucceeds(t, image, nil, "/bin/sh", "-c", "grep -q '^comfyui_frontend_package==' /llm/manifests/comfyui-python-freeze.txt && test -f /llm/manifests/xpu-runtime-providers.sha256 && test ! -d /wheels")
 
-	// Dependency snapshot and provider wheel digests (the latter is verifiable
-	// against the wheels the image keeps under /wheels/providers).
-	testhelpers.TestCommandSucceeds(t, image, nil, "/bin/sh", "-c", "grep -q '^comfyui_frontend_package==' /llm/manifests/comfyui-python-freeze.txt && test ! -d /wheels")
-
-	// onednn identity: the venv's libdnnl is the patched 3.11.2 source build,
-	// not the PyPI distribution's DSO.
-	testhelpers.TestCommandSucceeds(t, image, nil, "/bin/sh", "-c", "test \"$(readlink -f /opt/venv/lib/libdnnl.so.3)\" = /opt/venv/lib/libdnnl.so.3.11 && grep -q '^patch_sha256=0a7afff4134f115b4bc53f46301ca3d62b1c11dc02e32c64635c469769fcdaeb$' /llm/manifests/onednn-runtime.env")
+	// App installation must not replace the patched oneDNN library.
+	testhelpers.TestCommandSucceeds(t, image, nil, "/opt/venv/bin/python", "-c", `from hashlib import file_digest
+from pathlib import Path
+import sys
+manifest = dict(line.split('=', 1) for line in Path('/llm/manifests/onednn-runtime.env').read_text().splitlines())
+library = Path('/opt/venv/lib/libdnnl.so.3').resolve(strict=True)
+assert library == Path('/opt/venv/lib', sys.argv[1]) == Path(manifest['library_path']), manifest
+assert manifest['patch_sha256'] == sys.argv[2], manifest
+with library.open('rb') as f:
+    assert file_digest(f, 'sha256').hexdigest() == manifest['library_sha256'], manifest`,
+		pins["ONEDNN_LIBRARY"], pins["ONEDNN_PATCH_SHA256"])
 
 	// Custom nodes shipped: the Omni adapter and every pinned third-party
 	// node directory.
 	testhelpers.TestCommandSucceeds(t, image, nil, "/bin/sh", "-c", "test -d /llm/ComfyUI/custom_nodes/ComfyUI-OmniXPU")
 	testhelpers.TestCommandSucceeds(t, image, nil, "/bin/sh", "-c", "for d in ComfyUI-GGUF-XPU ComfyUI-KJNodes comfyui-videohelpersuite comfyui_controlnet_aux ComfyUI_essentials; do test -d \"/llm/ComfyUI/custom_nodes/$d\" || exit 1; done")
 
-	// Smoke: the server entrypoint runs under the image user. Note this only
-	// exercises arg parsing (argparse exits on --help before torch imports);
-	// device acceptance is a host-validation item.
-	testhelpers.TestCommandSucceeds(t, image, nil, "/opt/venv/bin/python", "/llm/ComfyUI/main.py", "--help")
+	// The launcher can prepare the runtime without a GPU.
+	testhelpers.TestCommandSucceeds(t, image, nil, "/llm/entrypoints/start_comfyui.sh", "--help")
 }
