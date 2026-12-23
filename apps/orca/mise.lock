@@ -661,9 +661,9 @@ url_api = "https://api.github.com/repos/getsops/sops/releases/assets/486808200"
 provenance = "cosign"
 
 [[tools.talosctl]]
-version = "1.14.9"
+version = "1.15.0"
 backend = "aqua:siderolabs/talos"
-specifiers = ["1.14.9"]
+specifiers = ["1.15.0"]
 
 [tools.talosctl."platforms.linux-arm64"]
 provenance = "cosign"
