@@ -6,7 +6,7 @@ variable "APP" {
 
 variable "VERSION" {
   // renovate: datasource=github-releases depName=Comfy-Org/ComfyUI
-  default = "0.49.0"
+  default = "0.50.0"
 }
 
 variable "SOURCE" {
