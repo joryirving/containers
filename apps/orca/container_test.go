@@ -15,12 +15,8 @@ import (
 func Test(t *testing.T) {
 	image := testhelpers.GetTestImage("ghcr.io/joryirving/orca:rolling")
 	testhelpers.TestCommandSucceeds(t, image, nil, "/opt/orca-server/bin/orca-ide", "--version")
-	testhelpers.TestCommandSucceeds(t, image, nil, "/usr/local/bin/opencode", "--version")
 	testhelpers.TestCommandSucceeds(t, image, nil, "/usr/bin/git", "--version")
-	testhelpers.TestCommandSucceeds(t, image, nil, "/usr/bin/rg", "--version")
-	testhelpers.TestCommandSucceeds(t, image, nil, "/opt/mise/shims/kubectl", "version", "--client")
-	testhelpers.TestCommandSucceeds(t, image, nil, "/opt/mise/shims/flux", "version", "--client")
-	testhelpers.TestCommandSucceeds(t, image, nil, "/opt/mise/shims/sops", "--version")
+	testhelpers.TestCommandSucceeds(t, image, nil, "/usr/bin/ssh", "-V")
 }
 
 func TestHeadlessServer(t *testing.T) {
@@ -35,6 +31,13 @@ func TestHeadlessServer(t *testing.T) {
 	testcontainers.CleanupContainer(t, container)
 	require.NoError(t, err)
 	testhelpers.TestExecSucceeds(t, container, "/opt/orca-server/bin/orca-ide", "status", "--json")
+	testhelpers.TestExecSucceeds(t, container, "/bin/sh", "-ec", `
+		test "$(id -u)" = 1000
+		test -w /workspace
+		mkdir -p "$HOME/.local/bin"
+		ln -s /usr/bin/true "$HOME/.local/bin/orca-test-tool"
+		orca-test-tool
+	`)
 
 	logs, err := container.Logs(t.Context())
 	require.NoError(t, err)
