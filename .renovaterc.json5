@@ -7,6 +7,17 @@
   customManagers: [
     {
       customType: "regex",
+      description: "Update Orca and its multi-architecture checksum manifest together",
+      managerFilePatterns: ["/^apps/orca/docker-bake\\.hcl$/"],
+      matchStrings: [
+        'variable "VERSION" \\{\\s*default = "(?<currentValue>v[0-9.]+)"\\s*\\}\\s*variable "CHECKSUMS_SHA256" \\{\\s*default = "(?<currentDigest>[a-f0-9]{64})"',
+      ],
+      depNameTemplate: "stablyai/orca",
+      datasourceTemplate: "github-release-attachments",
+      versioningTemplate: "semver-coerced",
+    },
+    {
+      customType: "regex",
       description: "Process Annotations in Docker Bake",
       managerFilePatterns: ["/(^|/)docker-bake\\.hcl$/"],
       matchStrings: [

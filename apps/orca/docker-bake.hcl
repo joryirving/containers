@@ -5,20 +5,11 @@ variable "APP" {
 }
 
 variable "VERSION" {
-  // Manual update: VERSION and both release asset hashes in Dockerfile must change together.
-  // Do not add a version-only Renovate annotation.
-  default = "1.4.299"
+  default = "v1.4.324"
 }
 
-variable "OPENCODE_VERSION" {
-  // Manual update: OPENCODE_VERSION and both release asset hashes in Dockerfile must change together.
-  // Do not add a version-only Renovate annotation.
-  default = "2.4.6"
-}
-
-variable "MISE_VERSION" {
-  // renovate: datasource=github-releases depName=jdx/mise
-  default = "v2026.12.20"
+variable "CHECKSUMS_SHA256" {
+  default = "9682a7a2cead18550eb0115a82be6ef3aea59385993cbe914cbf53f2aeb0935a"
 }
 
 variable "SOURCE" {
@@ -33,8 +24,7 @@ target "image" {
   inherits = ["docker-metadata-action"]
   args = {
     VERSION          = "${VERSION}"
-    OPENCODE_VERSION = "${OPENCODE_VERSION}"
-    MISE_VERSION     = "${MISE_VERSION}"
+    CHECKSUMS_SHA256 = "${CHECKSUMS_SHA256}"
   }
   labels = {
     "org.opencontainers.image.source" = "${SOURCE}"
