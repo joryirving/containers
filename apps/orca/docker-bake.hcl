@@ -5,11 +5,11 @@ variable "APP" {
 }
 
 variable "VERSION" {
-  default = "v1.4.324"
+  default = "v1.4.325"
 }
 
 variable "CHECKSUMS_SHA256" {
-  default = "9682a7a2cead18550eb0115a82be6ef3aea59385993cbe914cbf53f2aeb0935a"
+  default = "7567a9cfa76878143b986175ac9c9ca0833762851a5eb038e0406660fd4fc9d0"
 }
 
 variable "SOURCE" {
