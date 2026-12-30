@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
-ARG VERSION=0.23.0
+ARG VERSION=0.23.1
 
-FROM ghcr.io/getpaseo/paseo:${VERSION}@sha256:2e0109d7737182de0448798dadf241c03bbb78714a5dc90baf5d942a71bbc067
+FROM ghcr.io/getpaseo/paseo:${VERSION}@sha256:9f110835a9e4ad244562ef3795a46e4e27630a9d4abdeaa22df7fd1f6eeff956
 
 ARG VERSION
 ARG OPENCODE_VERSION=2.0.32
