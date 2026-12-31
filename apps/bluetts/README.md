@@ -8,9 +8,16 @@ homelab (evaluated faster/natural by ear; see home-ops `llm/bluetts` HelmRelease
 This image is English-only: the Hebrew and Yiddish G2P frontends are excluded.
 Upstream's English G2P (`polyg2p`) publishes linux x86_64 and macOS wheels only —
 there is no linux/arm64 wheel, so arm64 images build but cannot synthesize
-English. It ships a single zero-shot cloned voice (`mia`, in `voices-custom/mia.json`)
-instead of the 15 stock BlueV3 voices, with render parameters tuned by ear and
-delivered as env:
+English.
+
+The image includes all 15 stock BlueV3 voices and the custom voice `mia`.
+The server uses `mia` when a request omits `voice`. To try a stock voice,
+set `voice` to a name from `GET /v1/audio/voices`, such as `lily`.
+
+The build copies `voices-custom/` into `/app/voices/`. Use unique filenames
+for custom voices to avoid replacing stock voices.
+
+These environment variables control rendering for all voices:
 
 | Env                   | Default  | Meaning                                                                                                                                                                                                   |
 | --------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

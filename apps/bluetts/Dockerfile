@@ -126,7 +126,7 @@ COPY --from=intel-opencl /usr/lib/x86_64-linux-gnu/libigdgmm.so.12* /usr/lib/x86
 COPY --from=intel-opencl /usr/local/lib/ /usr/local/lib/
 
 COPY --from=runtime-build --chown=65534:65534 /app /app
-COPY --chown=65534:65534 voices-custom/ /app/voices-custom/
+COPY --chown=65534:65534 voices-custom/ /app/voices/
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -146,6 +146,6 @@ EXPOSE 8000
 HEALTHCHECK CMD curl -sf http://127.0.0.1:8000/health || exit 1
 
 ENTRYPOINT ["/app/.venv/bin/python", "-u", "examples/openai_server.py", \
-    "--bundle", "bluev3_onnx", "--voices-dir", "voices-custom", \
+    "--bundle", "bluev3_onnx", "--voices-dir", "voices", \
     "--default-voice", "mia", \
     "--host", "0.0.0.0", "--port", "8000"]
