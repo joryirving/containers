@@ -147,6 +147,7 @@ tts = GuardedOpenAISpeechSynthesizer(
     model=TTS_SETTINGS["model"],
     speaker=TTS_SETTINGS["speaker"],
     instructions=TTS_SETTINGS["instructions"],
+    extra_body=TTS_SETTINGS["extra_body"],
     style_mapper=TTS_SETTINGS["style_mapper"],
     audio_format=TTS_SETTINGS["audio_format"],
     sample_rate=TTS_SETTINGS["sample_rate"],

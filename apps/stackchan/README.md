@@ -14,10 +14,10 @@ require a container release, while credentials stay environment-injected.
 
 ## Endpoints
 
-| Path       | Purpose                                          |
-| ---------- | ------------------------------------------------ |
-| `GET /healthz` | Liveness/readiness probe                     |
-| `WS /ws`       | Audio in, PCM chunks plus text out           |
+| Path           | Purpose                            |
+| -------------- | ---------------------------------- |
+| `GET /healthz` | Liveness/readiness probe           |
+| `WS /ws`       | Audio in, PCM chunks plus text out |
 
 `/ws` has no authentication by default; set `WS_API_KEY` to require a bearer
 token (the stock AIAvatarStackChan firmware cannot send one, so deployments
@@ -43,28 +43,28 @@ for a fully commented example.
 
 ### Environment variables
 
-| Variable                        | Required | Default                     | Description |
-| ------------------------------- | -------- | --------------------------- | ----------- |
-| `OPENAI_API_KEY`                | yes      | none                        | API key for the chat backend |
-| `OPENAI_BASE_URL`               | no       | `https://api.openai.com/v1` | OpenAI-compatible chat-completions base URL |
-| `STT_API_KEY`                   | see desc | inherited                   | Speech-to-text API key; inherited from `OPENAI_API_KEY` only when the STT endpoint shares the chat origin, otherwise required (use a placeholder such as `none` for unauthenticated endpoints) |
-| `STT_BASE_URL`                  | no       | `OPENAI_BASE_URL`           | Speech-to-text base URL |
-| `TTS_API_KEY`                   | see desc | inherited                   | Text-to-speech API key; same origin rule as `STT_API_KEY` |
-| `TTS_BASE_URL`                  | no       | `OPENAI_BASE_URL`           | Text-to-speech base URL |
-| `TTS_SAMPLE_RATE`               | no       | unset                       | Target TTS WAV sample rate in Hz; resamples WAV audio before PCM framing when set |
-| `OPENCLAW_SESSION_KEY`          | no       | unset                       | Route chat through an OpenClaw gateway session; forwards only the latest user turn and sets `x-openclaw-session-key` |
-| `REQUEST_PREFIX`                | no       | unset                       | Prefix added to the latest user turn (for example `[channel:voice]`) |
-| `WS_API_KEY`                    | no       | unset                       | Bearer token required on `/ws` |
-| `WS_HOST` / `WS_PORT`           | no       | `0.0.0.0` / `8000`          | Listen address |
-| `DB_PATH`                       | no       | `/data/aiavatar.db`         | SQLite session state; parent must be writable |
-| `SILERO_HUB_CACHE_PATH`         | no       | `/opt/silero-vad`           | Baked Silero VAD checkout loaded offline |
-| `AUDIO_CHUNK_SIZE`              | no       | `4096`                      | PCM bytes per response frame; positive multiple of the 2-byte mono 16-bit PCM frame |
-| `INVOKE_TIMEOUT`                | no       | `60`                        | Maximum seconds per queued speech-to-speech invocation |
-| `VAD_SEGMENT_SILENCE_THRESHOLD` | no       | `0.05`                      | Seconds of silence before partial segment STT triggers |
-| `RECORDING_DIR`                 | no       | `/data/recorded_voices`     | Recorder directory (created even when recording is off) |
-| `VOICE_RECORDER_ENABLED`        | no       | `false`                     | Store recognized user audio under `RECORDING_DIR` |
+| Variable                        | Required | Default                     | Description                                                                                                                                                                                                                                                                                                                                                                |
+| ------------------------------- | -------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `OPENAI_API_KEY`                | yes      | none                        | API key for the chat backend                                                                                                                                                                                                                                                                                                                                               |
+| `OPENAI_BASE_URL`               | no       | `https://api.openai.com/v1` | OpenAI-compatible chat-completions base URL                                                                                                                                                                                                                                                                                                                                |
+| `STT_API_KEY`                   | see desc | inherited                   | Speech-to-text API key; inherited from `OPENAI_API_KEY` only when the STT endpoint shares the chat origin, otherwise required (use a placeholder such as `none` for unauthenticated endpoints)                                                                                                                                                                             |
+| `STT_BASE_URL`                  | no       | `OPENAI_BASE_URL`           | Speech-to-text base URL                                                                                                                                                                                                                                                                                                                                                    |
+| `TTS_API_KEY`                   | see desc | inherited                   | Text-to-speech API key; same origin rule as `STT_API_KEY`                                                                                                                                                                                                                                                                                                                  |
+| `TTS_BASE_URL`                  | no       | `OPENAI_BASE_URL`           | Text-to-speech base URL                                                                                                                                                                                                                                                                                                                                                    |
+| `TTS_SAMPLE_RATE`               | no       | unset                       | Target TTS WAV sample rate in Hz; resamples WAV audio before PCM framing when set                                                                                                                                                                                                                                                                                          |
+| `OPENCLAW_SESSION_KEY`          | no       | unset                       | Route chat through an OpenClaw gateway session; forwards only the latest user turn and sets `x-openclaw-session-key`                                                                                                                                                                                                                                                       |
+| `REQUEST_PREFIX`                | no       | unset                       | Prefix added to the latest user turn (for example `[channel:voice]`)                                                                                                                                                                                                                                                                                                       |
+| `WS_API_KEY`                    | no       | unset                       | Bearer token required on `/ws`                                                                                                                                                                                                                                                                                                                                             |
+| `WS_HOST` / `WS_PORT`           | no       | `0.0.0.0` / `8000`          | Listen address                                                                                                                                                                                                                                                                                                                                                             |
+| `DB_PATH`                       | no       | `/data/aiavatar.db`         | SQLite session state; parent must be writable                                                                                                                                                                                                                                                                                                                              |
+| `SILERO_HUB_CACHE_PATH`         | no       | `/opt/silero-vad`           | Baked Silero VAD checkout loaded offline                                                                                                                                                                                                                                                                                                                                   |
+| `AUDIO_CHUNK_SIZE`              | no       | `4096`                      | PCM bytes per response frame; positive multiple of the 2-byte mono 16-bit PCM frame                                                                                                                                                                                                                                                                                        |
+| `INVOKE_TIMEOUT`                | no       | `60`                        | Maximum seconds per queued speech-to-speech invocation                                                                                                                                                                                                                                                                                                                     |
+| `VAD_SEGMENT_SILENCE_THRESHOLD` | no       | `0.05`                      | Seconds of silence before partial segment STT triggers                                                                                                                                                                                                                                                                                                                     |
+| `RECORDING_DIR`                 | no       | `/data/recorded_voices`     | Recorder directory (created even when recording is off)                                                                                                                                                                                                                                                                                                                    |
+| `VOICE_RECORDER_ENABLED`        | no       | `false`                     | Store recognized user audio under `RECORDING_DIR`                                                                                                                                                                                                                                                                                                                          |
 | `DEBUG`                         | no       | `false`                     | Enable AIAvatarKit diagnostic `INFO` logs for STT, VAD, TTS, and WebSocket/pipeline lifecycle (`true`/`false`/`1`/`0`/`yes`/`no`/`on`/`off`). Logs intentionally include recognized and synthesized speech text; `ChatGPTService` debug stays disabled so request headers and multimodal image payloads are not logged, and credentials/raw audio payloads are not emitted |
-| `CONFIG_FILE`                   | no       | unset                       | Path to a YAML configuration file (see below) |
+| `CONFIG_FILE`                   | no       | unset                       | Path to a YAML configuration file (see below)                                                                                                                                                                                                                                                                                                                              |
 
 Failed TTS responses (HTTP errors or non-WAV payloads) are dropped with a
 `WARNING` log instead of being forwarded, so a synthesis failure degrades to a
@@ -80,20 +80,17 @@ while ambient audio still requires a wake word after
 ### YAML configuration file
 
 Set `CONFIG_FILE` to the path of a YAML file (mount it; the image bakes none).
-Every key is optional and maps one-to-one onto a constructor parameter of the
-pinned `aiavatar` release — the full mapping is asserted against the upstream
-signatures in `test_runtime_config.py`. Explicit `null` or omitted keys fall
-through to the next precedence level.
+Every key is optional. Explicit `null` or omitted settings fall through to the next precedence level.
 
 ```yaml
 server:
-  wakewords: [miso]
-  wakeword_timeout: 60.0
-  invoke_timeout: 180
+    wakewords: [miso]
+    wakeword_timeout: 60.0
+    invoke_timeout: 180
 vad:
-  segment_silence_threshold: 0.08
+    segment_silence_threshold: 0.08
 tts:
-  sample_rate: 16000
+    sample_rate: 16000
 ```
 
 ### Configuration reference
@@ -103,104 +100,105 @@ the constructor parameter in the pinned `aiavatar` release.
 
 **`server` → `AIAvatarWebSocketServer`** (host/port bind uvicorn itself)
 
-| Key                             | Default                          | Upstream target |
-| ------------------------------- | -------------------------------- | --------------- |
-| `channel`                       | `voice`                          | `channel` |
-| `response_audio_chunk_size`     | `4096`                           | `response_audio_chunk_size` (positive multiple of the 2-byte mono PCM16 frame) |
-| `send_voiced`                   | `false`                          | `send_voiced` |
-| `mute_on_barge_in`              | `false`                          | `mute_on_barge_in` |
-| `insert_channel_tag`            | `false`                          | `insert_channel_tag` (bool, channel list, or `[channel, tag]` pairs) |
-| `wakewords`                     | unset (always awake)             | `wakewords` |
-| `wakeword_timeout`              | `60.0`                           | `wakeword_timeout` |
-| `merge_request_threshold`       | `3.0`                            | `merge_request_threshold` |
-| `merge_request_prefix`          | upstream default                 | `merge_request_prefix` |
-| `timestamp_interval_seconds`    | `0.0` (disabled)                 | `timestamp_interval_seconds` |
-| `timestamp_prefix`              | upstream default                 | `timestamp_prefix` |
-| `timestamp_timezone`            | `UTC` (validated IANA name)      | `timestamp_timezone` |
-| `invoke_timeout`                | `60.0`                           | `invoke_timeout` |
-| `invoke_queue_idle_timeout`     | `10.0`                           | `invoke_queue_idle_timeout` |
-| `use_invoke_queue`              | `true`                           | `use_invoke_queue` |
-| `debug`                         | `false`                          | `debug` (also feeds STT/VAD/TTS components) |
-| `host` / `port`                 | `0.0.0.0` / `8000`               | uvicorn bind address (not upstream) |
+| Key                          | Default                     | Upstream target                                                                |
+| ---------------------------- | --------------------------- | ------------------------------------------------------------------------------ |
+| `channel`                    | `voice`                     | `channel`                                                                      |
+| `response_audio_chunk_size`  | `4096`                      | `response_audio_chunk_size` (positive multiple of the 2-byte mono PCM16 frame) |
+| `send_voiced`                | `false`                     | `send_voiced`                                                                  |
+| `mute_on_barge_in`           | `false`                     | `mute_on_barge_in`                                                             |
+| `insert_channel_tag`         | `false`                     | `insert_channel_tag` (bool, channel list, or `[channel, tag]` pairs)           |
+| `wakewords`                  | unset (always awake)        | `wakewords`                                                                    |
+| `wakeword_timeout`           | `60.0`                      | `wakeword_timeout`                                                             |
+| `merge_request_threshold`    | `3.0`                       | `merge_request_threshold`                                                      |
+| `merge_request_prefix`       | upstream default            | `merge_request_prefix`                                                         |
+| `timestamp_interval_seconds` | `0.0` (disabled)            | `timestamp_interval_seconds`                                                   |
+| `timestamp_prefix`           | upstream default            | `timestamp_prefix`                                                             |
+| `timestamp_timezone`         | `UTC` (validated IANA name) | `timestamp_timezone`                                                           |
+| `invoke_timeout`             | `60.0`                      | `invoke_timeout`                                                               |
+| `invoke_queue_idle_timeout`  | `10.0`                      | `invoke_queue_idle_timeout`                                                    |
+| `use_invoke_queue`           | `true`                      | `use_invoke_queue`                                                             |
+| `debug`                      | `false`                     | `debug` (also feeds STT/VAD/TTS components)                                    |
+| `host` / `port`              | `0.0.0.0` / `8000`          | uvicorn bind address (not upstream)                                            |
 
 **`vad` → `SileroStreamSpeechDetector`**
 
-| Key                                 | Default  | Upstream target |
-| ----------------------------------- | -------- | --------------- |
-| `sample_rate`                       | `16000`  | `sample_rate` (16000/8000 only, paired with `chunk_size` 512/256) |
-| `channels`                          | `1`      | `channels` (mono only: clients stream mono PCM16) |
-| `chunk_size`                        | `512`    | `chunk_size` |
-| `model_pool_size`                   | `1`      | `model_pool_size` |
-| `preroll_buffer_count`              | `5`      | `preroll_buffer_count` |
-| `silence_duration_threshold`        | `0.5`    | `silence_duration_threshold` |
-| `segment_silence_threshold`         | `0.05`   | `segment_silence_threshold` |
-| `max_duration`                      | `10.0`   | `max_duration` |
-| `min_duration`                      | `0.2`    | `min_duration` |
-| `min_text_length`                   | `2`      | `min_text_length` |
-| `speech_probability_threshold`      | `0.5`    | `speech_probability_threshold` (0–1 exclusive) |
-| `volume_db_threshold`               | unset    | `volume_db_threshold` |
-| `on_recording_started_min_duration` | `1.5`    | `on_recording_started_min_duration` |
-| `on_recording_started_min_text_length` | `2`   | `on_recording_started_min_text_length` |
-| `use_vad_iterator`                  | `true`   | `use_vad_iterator` |
+| Key                                    | Default | Upstream target                                                   |
+| -------------------------------------- | ------- | ----------------------------------------------------------------- |
+| `sample_rate`                          | `16000` | `sample_rate` (16000/8000 only, paired with `chunk_size` 512/256) |
+| `channels`                             | `1`     | `channels` (mono only: clients stream mono PCM16)                 |
+| `chunk_size`                           | `512`   | `chunk_size`                                                      |
+| `model_pool_size`                      | `1`     | `model_pool_size`                                                 |
+| `preroll_buffer_count`                 | `5`     | `preroll_buffer_count`                                            |
+| `silence_duration_threshold`           | `0.5`   | `silence_duration_threshold`                                      |
+| `segment_silence_threshold`            | `0.05`  | `segment_silence_threshold`                                       |
+| `max_duration`                         | `10.0`  | `max_duration`                                                    |
+| `min_duration`                         | `0.2`   | `min_duration`                                                    |
+| `min_text_length`                      | `2`     | `min_text_length`                                                 |
+| `speech_probability_threshold`         | `0.5`   | `speech_probability_threshold` (0–1 exclusive)                    |
+| `volume_db_threshold`                  | unset   | `volume_db_threshold`                                             |
+| `on_recording_started_min_duration`    | `1.5`   | `on_recording_started_min_duration`                               |
+| `on_recording_started_min_text_length` | `2`     | `on_recording_started_min_text_length`                            |
+| `use_vad_iterator`                     | `true`  | `use_vad_iterator`                                                |
 
 **`stt` → `OpenAISpeechRecognizer`**
 
-| Key                          | Default           | Upstream target |
-| ---------------------------- | ----------------- | --------------- |
-| `base_url`                   | chat base URL     | `base_url` |
-| `model`                      | `gpt-transcribe`  | `model` |
-| `language`                   | `en`              | `language` |
-| `alternative_languages`      | unset             | `alternative_languages` |
-| `sample_rate`                | `16000` (must equal `vad.sample_rate`; also sets the voice recorder's WAV rate) | `sample_rate` |
-| `min_data_length`            | `4096`            | `min_data_length` |
-| `timeout`                    | `10.0`            | `timeout` |
-| `max_connections`            | `100`             | `max_connections` |
-| `max_keepalive_connections`  | `20`              | `max_keepalive_connections` |
+| Key                         | Default                                                                         | Upstream target             |
+| --------------------------- | ------------------------------------------------------------------------------- | --------------------------- |
+| `base_url`                  | chat base URL                                                                   | `base_url`                  |
+| `model`                     | `gpt-transcribe`                                                                | `model`                     |
+| `language`                  | `en`                                                                            | `language`                  |
+| `alternative_languages`     | unset                                                                           | `alternative_languages`     |
+| `sample_rate`               | `16000` (must equal `vad.sample_rate`; also sets the voice recorder's WAV rate) | `sample_rate`               |
+| `min_data_length`           | `4096`                                                                          | `min_data_length`           |
+| `timeout`                   | `10.0`                                                                          | `timeout`                   |
+| `max_connections`           | `100`                                                                           | `max_connections`           |
+| `max_keepalive_connections` | `20`                                                                            | `max_keepalive_connections` |
 
 **`llm` → `ChatGPTService`**
 
-| Key                        | Default            | Upstream target |
-| -------------------------- | ------------------ | --------------- |
-| `base_url`                 | `https://api.openai.com/v1` | `base_url` |
-| `model`                    | `gpt-5.6-terra`    | `model` |
-| `system_prompt`            | unset              | `system_prompt` (ignored while `OPENCLAW_SESSION_KEY` is set: the OpenClaw session owns the context) |
-| `temperature`              | unset              | `temperature` |
-| `reasoning_effort`         | unset              | `reasoning_effort` |
-| `enable_tool_filtering`    | `true`             | `enable_tool_filtering` |
-| `extra_body`               | unset              | `extra_body` (JSON-compatible mapping, ≤4 nesting levels) |
-| `initial_messages`         | unset              | `initial_messages` (`{role, content}` entries; likewise ignored with `OPENCLAW_SESSION_KEY`) |
-| `split_chars`              | unset              | `split_chars` |
-| `option_split_chars`       | unset              | `option_split_chars` |
-| `option_split_threshold`   | `50`               | `option_split_threshold` |
-| `split_on_control_tags`    | `true`             | `split_on_control_tags` |
-| `voice_text_tag`           | unset              | `voice_text_tag` (string or list) |
-| `terminal_voice_text_tag`  | unset              | `terminal_voice_text_tag` |
-| `use_dynamic_tools`        | `false`            | `use_dynamic_tools` |
-| `shared_context_ids`       | unset              | `shared_context_ids` |
+| Key                       | Default                     | Upstream target                                                                                      |
+| ------------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `base_url`                | `https://api.openai.com/v1` | `base_url`                                                                                           |
+| `model`                   | `gpt-5.6-terra`             | `model`                                                                                              |
+| `system_prompt`           | unset                       | `system_prompt` (ignored while `OPENCLAW_SESSION_KEY` is set: the OpenClaw session owns the context) |
+| `temperature`             | unset                       | `temperature`                                                                                        |
+| `reasoning_effort`        | unset                       | `reasoning_effort`                                                                                   |
+| `enable_tool_filtering`   | `true`                      | `enable_tool_filtering`                                                                              |
+| `extra_body`              | unset                       | `extra_body` (JSON-compatible mapping, ≤4 nesting levels)                                            |
+| `initial_messages`        | unset                       | `initial_messages` (`{role, content}` entries; likewise ignored with `OPENCLAW_SESSION_KEY`)         |
+| `split_chars`             | unset                       | `split_chars`                                                                                        |
+| `option_split_chars`      | unset                       | `option_split_chars`                                                                                 |
+| `option_split_threshold`  | `50`                        | `option_split_threshold`                                                                             |
+| `split_on_control_tags`   | `true`                      | `split_on_control_tags`                                                                              |
+| `voice_text_tag`          | unset                       | `voice_text_tag` (string or list)                                                                    |
+| `terminal_voice_text_tag` | unset                       | `terminal_voice_text_tag`                                                                            |
+| `use_dynamic_tools`       | `false`                     | `use_dynamic_tools`                                                                                  |
+| `shared_context_ids`      | unset                       | `shared_context_ids`                                                                                 |
 
-**`tts` → `GuardedOpenAISpeechSynthesizer`** (same signature as `OpenAISpeechSynthesizer`)
+**`tts` → `GuardedOpenAISpeechSynthesizer`**
 
-| Key                         | Default         | Upstream target |
-| --------------------------- | --------------- | --------------- |
-| `base_url`                  | chat base URL   | `base_url` |
-| `model`                     | `tts-1`         | `model` |
-| `speaker`                   | `sage`          | `speaker` |
-| `instructions`              | unset           | `instructions` |
-| `style_mapper`              | unset           | `style_mapper` (string→string mapping) |
-| `audio_format`              | `wav`           | `audio_format` (`wav` only; other formats cannot be framed as PCM) |
-| `sample_rate`               | unset           | `sample_rate` (WAV resampling before PCM framing) |
-| `timeout`                   | `10.0`          | `timeout` |
-| `max_connections`           | `100`           | `max_connections` |
-| `max_keepalive_connections` | `20`            | `max_keepalive_connections` |
-| `cache_dir`                 | unset           | `cache_dir` (mount a writable path, e.g. under `/data`) |
-| `cache_ext`                 | `wav`           | `cache_ext` |
+| Key                         | Default       | Upstream target                                                                                                          |
+| --------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `base_url`                  | chat base URL | `base_url`                                                                                                               |
+| `model`                     | `tts-1`       | `model`                                                                                                                  |
+| `speaker`                   | `sage`        | `speaker`                                                                                                                |
+| `instructions`              | unset         | `instructions`                                                                                                           |
+| `extra_body`                | unset         | Additional request fields. Use `{voice: null, language: English}` to omit the named voice, even when `TTS_VOICE` is set. |
+| `style_mapper`              | unset         | `style_mapper` (string→string mapping)                                                                                   |
+| `audio_format`              | `wav`         | `audio_format` (`wav` only; other formats cannot be framed as PCM)                                                       |
+| `sample_rate`               | unset         | `sample_rate` (WAV resampling before PCM framing)                                                                        |
+| `timeout`                   | `10.0`        | `timeout`                                                                                                                |
+| `max_connections`           | `100`         | `max_connections`                                                                                                        |
+| `max_keepalive_connections` | `20`          | `max_keepalive_connections`                                                                                              |
+| `cache_dir`                 | unset         | `cache_dir` (mount a writable path, e.g. under `/data`)                                                                  |
+| `cache_ext`                 | `wav`         | `cache_ext`                                                                                                              |
 
 **`recording` → voice recorder wiring**
 
-| Key             | Default                 | Upstream target |
-| --------------- | ----------------------- | --------------- |
+| Key             | Default                 | Upstream target          |
+| --------------- | ----------------------- | ------------------------ |
 | `voice_enabled` | `false`                 | `voice_recorder_enabled` |
-| `voice_dir`     | `/data/recorded_voices` | `voice_recorder_dir` |
+| `voice_dir`     | `/data/recorded_voices` | `voice_recorder_dir`     |
 
 ### Excluded settings and why
 

@@ -53,6 +53,17 @@ def _validate_wav(audio: bytes) -> str | None:
 class GuardedOpenAISpeechSynthesizer(OpenAISpeechSynthesizer):
     """OpenAISpeechSynthesizer that fails synthesis instead of returning junk audio."""
 
+    def __init__(self, *, extra_body: dict | None = None, **kwargs):
+        super().__init__(**kwargs)
+        self.extra_body = extra_body or {}
+
+    def _build_request(self, text: str):
+        url, headers, body = super()._build_request(text)
+        body.update(self.extra_body)
+        if body.get("voice") is None:
+            body.pop("voice", None)
+        return url, headers, body
+
     async def read_cache(self, cache_key: str) -> bytes | None:
         cached = await super().read_cache(cache_key)
         if cached and (reason := _validate_wav(cached)):
