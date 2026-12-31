@@ -182,6 +182,15 @@ class ResolveSettingsTests(unittest.TestCase):
         ):
             self.assertIn(fragment, message)
 
+    def test_tts_extra_body_omits_default_voice_and_preserves_request_fields(self):
+        extra = {"language": "English", "voice": None}
+        settings = resolve_settings(BASE_ENV, {"tts": {"extra_body": extra}})
+        self.assertEqual(settings["tts"]["extra_body"], extra)
+        self.assertIsNone(resolve_settings(BASE_ENV)["tts"]["extra_body"])
+        for key in ("model", "input", "instructions", "response_format", "voice"):
+            with self.subTest(key=key), self.assertRaisesRegex(SystemExit, "tts.extra_body"):
+                resolve_settings(BASE_ENV, {"tts": {"extra_body": {key: "override"}}})
+
     def test_incompatible_combinations_fail_at_startup(self):
         with self.assertRaises(SystemExit) as ctx:
             resolve_settings(BASE_ENV, {"tts": {"audio_format": "mp3"}})
@@ -317,6 +326,7 @@ class UpstreamMappingTests(unittest.TestCase):
         inspect.signature(ChatGPTService.__init__).bind(object(), **llm_kwargs)
 
         tts_kwargs = {"openai_api_key": "k", **settings["tts"]}
+        tts_kwargs.pop("extra_body")
         inspect.signature(OpenAISpeechSynthesizer.__init__).bind(object(), **tts_kwargs)
 
         server_kwargs = {**settings["server"], "vad": None, "stt": None, "llm": None,
@@ -343,7 +353,7 @@ class UpstreamMappingTests(unittest.TestCase):
             self.assertIn(name, stt_params, f"stt.{name} is not an upstream parameter")
         for name in settings["llm"]:
             self.assertIn(name, llm_params, f"llm.{name} is not an upstream parameter")
-        for name in settings["tts"]:
+        for name in settings["tts"].keys() - {"extra_body"}:
             self.assertIn(name, tts_params, f"tts.{name} is not an upstream parameter")
         for name, value in settings["server"].items():
             if name in ("host", "port"):

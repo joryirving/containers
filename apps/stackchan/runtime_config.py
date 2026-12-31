@@ -4,7 +4,7 @@ Configuration precedence per setting: explicit environment variable, then
 CONFIG_FILE YAML, then the container default. The YAML layer exists so
 AIAvatarKit settings can be adjusted without a container release; every
 documented key maps onto a constructor parameter of the pinned aiavatar
-version, and the full mapping is verified against those signatures in tests.
+version or the local speech adapter.
 
 Credentials are never read from YAML: API keys and the WebSocket bearer token
 stay environment-injected, so the configuration file stays free of secrets and
@@ -187,6 +187,15 @@ def _yaml_mapping(value, key):
     return value
 
 
+def _tts_extra_body(value, key):
+    value = _yaml_mapping(value, key)
+    if value.keys() & {"model", "input", "instructions", "response_format"}:
+        raise ValueError(f"{key} cannot override model, input, instructions or response_format")
+    if "voice" in value and value["voice"] is not None:
+        raise ValueError(f"{key}.voice must be null to disable named voices; use tts.speaker for a name")
+    return value
+
+
 def _yaml_str_mapping(value, key):
     value = _yaml_mapping(value, key)
     for name, item in value.items():
@@ -342,11 +351,11 @@ def build_settings() -> list[Setting]:
         Setting("llm.terminal_voice_text_tag", None, parse_yaml=_yaml_nullable_str),
         Setting("llm.use_dynamic_tools", False, parse_yaml=_yaml_bool),
         Setting("llm.shared_context_ids", None, parse_yaml=_yaml_nullable_str_list),
-        # tts -> GuardedOpenAISpeechSynthesizer (OpenAISpeechSynthesizer signature)
         Setting("tts.base_url", None, env="TTS_BASE_URL", parse_env=_env_str, parse_yaml=_yaml_str),
         Setting("tts.model", "tts-1", env="TTS_MODEL", parse_env=_env_str, parse_yaml=_yaml_str),
         Setting("tts.speaker", "sage", env="TTS_VOICE", parse_env=_env_str, parse_yaml=_yaml_str),
         Setting("tts.instructions", None, parse_yaml=_yaml_nullable_str),
+        Setting("tts.extra_body", None, parse_yaml=_tts_extra_body),
         Setting("tts.style_mapper", None, parse_yaml=_yaml_str_mapping),
         Setting("tts.audio_format", "wav", parse_yaml=_yaml_choice(_TTS_AUDIO_FORMATS)),
         Setting("tts.sample_rate", None, env="TTS_SAMPLE_RATE",

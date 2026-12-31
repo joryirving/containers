@@ -68,6 +68,7 @@ os.environ["DB_PATH"] = "/tmp/default-check.db"
 import server
 assert server.aiavatar_app.response_audio_chunk_size == 4096
 assert server.tts.sample_rate is None
+assert server.tts._build_request("Hi")[2]["voice"] == "sage"
 from tts_guard import GuardedOpenAISpeechSynthesizer
 assert isinstance(server.tts, GuardedOpenAISpeechSynthesizer)
 assert server.aiavatar_app.sts.invoke_timeout == 60.0
@@ -200,6 +201,8 @@ llm:
   temperature: 0.4
   system_prompt: You are a helpful robot.
 tts:
+  instructions: Speak warmly.
+  extra_body: {voice: null, language: English}
   sample_rate: 16000
   cache_dir: /data/tts-cache
 recording:
@@ -225,6 +228,10 @@ assert server.llm.temperature == 0.4
 assert server.llm.system_prompt == "You are a helpful robot."
 assert server.tts.sample_rate == 16000
 assert server.tts.cache_dir == "/data/tts-cache"
+body = server.tts._build_request("Hi")[2]
+assert "voice" not in body and body["language"] == "English"
+assert body["instructions"] == "Speak warmly." and body["input"] == "Hi"
+assert body["response_format"] == "wav"
 assert server.aiavatar_app.sts.voice_recorder_enabled is True
 assert server.aiavatar_app.sts.voice_recorder.sample_rate == server.stt.sample_rate
 assert str(server.aiavatar_app.sts.voice_recorder.record_dir) == "/data/recorded"
