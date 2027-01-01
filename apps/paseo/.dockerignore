@@ -1,9 +1,0 @@
-# Preserve shared app includes while allowing Paseo's local build inputs.
-/*
-!defaults/
-!scripts/
-!Dockerfile
-!mise.toml
-!mise.lock
-!.mise/
-!start.sh
