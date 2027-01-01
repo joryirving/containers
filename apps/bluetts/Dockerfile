@@ -111,7 +111,7 @@ FROM scratch AS intel-opencl-arm64
 COPY intel-opencl-arm64/ /
 FROM intel-opencl-${TARGETARCH} AS intel-opencl
 
-FROM ghcr.io/ggml-org/llama.cpp:server-vulkan@sha256:345ccf292e45e754cf733ddfc62112b6708473685155cad45be4620a4de173b8 AS runtime-base
+FROM ghcr.io/ggml-org/llama.cpp:server-vulkan@sha256:d83e72bf9bcea4a2adcec908f13db307da1996abb7c3e61e4fe491b0e8a2790c AS runtime-base
 
 COPY --from=runtime-build /usr/local/bin/python3.12 /usr/local/bin/python3.12
 COPY --from=runtime-build /usr/local/lib/libpython3.12.so* /usr/local/lib/
